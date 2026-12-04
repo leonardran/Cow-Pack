@@ -223,17 +223,9 @@ final class CowModel {
         importedNode = model
 
         // A single mesh still has legs in it: cut them out so each one can step on its own.
-        if isSkinned {
-            if let bones = CowModel.legBones(in: model) {
-                legs = bones
-                hasLimbs = true
-                legSwing = 0.35
-            }
-        } else if let split = CowModel.splitLegs(in: model) {
-            legs = split
-            hasLimbs = true
-            legSwing = 0.35
-        }
+        // Downloaded models are animated as one piece: cutting their legs out, or driving the
+        // bones of a skinned one, left them looking detached from the body. They keep the
+        // whole-body animation instead — the walk rhythm, the lean into turns, the idle poses.
 
         // Empty pivots, so the body poses have somewhere to go.
         head.position = SCNVector3(0, Size.height * 0.72, Size.bodyLength * 0.45)
@@ -244,7 +236,8 @@ final class CowModel {
     }
 
     /// Finds the bone that drives each leg of a skinned model, looked up through the meshes that
-    /// are named after the legs (LegFL, LegFR, LegBL, LegBR).
+    /// are named after the legs (LegFL, LegFR, LegBL, LegBR), and moves each bone's pivot to the
+    /// top of its leg. Without that the bone would swing the leg around the middle of the cow.
     private static func legBones(in model: SCNNode) -> [SCNNode]? {
         var bones: [SCNNode] = []
 
@@ -254,11 +247,31 @@ final class CowModel {
                 guard let name = node.name, name.hasPrefix(part), node.skinner != nil else { return }
                 meshNode = node
             }
-            guard let node = meshNode, let skinner = node.skinner, node.geometry != nil,
+
+            guard let node = meshNode,
+                  let skinner = node.skinner,
                   let index = CowModel.dominantBone(of: skinner),
-                  index < skinner.bones.count
+                  index < skinner.bones.count,
+                  let inverseBinds = skinner.boneInverseBindTransforms,
+                  index < inverseBinds.count,
+                  let bindBox = bounds(of: node)
             else { return nil }
-            bones.append(skinner.bones[index])
+
+            let bone = skinner.bones[index]
+
+            // The top of the leg in bind space, taken into the bone's own space, becomes the hinge.
+            let centreX = (bindBox.low.x + bindBox.high.x) / 2
+            let centreZ = (bindBox.low.z + bindBox.high.z) / 2
+            let topCentre = SIMD4<Float>(Float(centreX), Float(bindBox.high.y), Float(centreZ), 1)
+
+            let inverseBind = float4x4(inverseBinds[index].scnMatrix4Value)
+            let hinge: SIMD4<Float> = inverseBind * topCentre
+            let hingeX = CGFloat(hinge.x / hinge.w)
+            let hingeY = CGFloat(hinge.y / hinge.w)
+            let hingeZ = CGFloat(hinge.z / hinge.w)
+            bone.pivot = SCNMatrix4MakeTranslation(hingeX, hingeY, hingeZ)
+
+            bones.append(bone)
         }
 
         return bones.count == 4 ? bones : nil
@@ -433,7 +446,7 @@ final class CowModel {
             let hinge = SCNNode()
             hinge.name = "leg"
             hinge.position = SCNVector3(CGFloat((low.x + high.x) / 2),
-                                        CGFloat(high.y + Double(height) * 0.10),
+                                        CGFloat(high.y + Double(height) * 0.16),
                                         CGFloat((low.z + high.z) / 2))
 
             let legMesh = SCNNode(geometry: splitGeometry)

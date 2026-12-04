@@ -62,7 +62,7 @@ struct SettingsView: View {
             }
 
             Section {
-                Text("Classic and Minecraft are built in, with every leg animated. “Cow” is cut into legs on load, so it steps too; the other two downloads are single meshes whose legs cannot be separated without tearing them, so they move as a whole. Everything but the cow itself is click-through, so grass never gets in the way.")
+                Text("The built-in Classic and Minecraft cows step with every leg. The downloaded models are single meshes — their legs cannot be moved without coming away from the body — so they walk as a whole, with the walk rhythm, the lean into turns and the idle poses. Everything but the cow itself is click-through, so grass never gets in the way.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
