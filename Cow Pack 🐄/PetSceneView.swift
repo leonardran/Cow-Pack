@@ -22,6 +22,8 @@ final class PetSceneView: SCNView {
     private var appliedVariantID = ""
     private var appliedScale: CGFloat = 0
     private var hoverTick = 0
+    /// The strip of screen along the bottom, where wild grass grows.
+    private var dockArea = (minX: Float(-4), maxX: Float(4), minZ: Float(1), maxZ: Float(2))
 
     init(frame: NSRect, petScene: PetScene) {
         self.petScene = petScene
@@ -31,8 +33,8 @@ final class PetSceneView: SCNView {
         scene = petScene.scene
         pointOfView = petScene.cameraNode
         backgroundColor = .clear
-        antialiasingMode = .multisampling2X
-        preferredFramesPerSecond = 30
+        antialiasingMode = .none
+        preferredFramesPerSecond = 60
         isPlaying = true
         rendersContinuously = true
         petScene.updateProjection(viewportSize: frame.size)
@@ -46,7 +48,7 @@ final class PetSceneView: SCNView {
     // MARK: - Simulation
 
     private func startTicking() {
-        let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
             self?.tick()
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -129,7 +131,8 @@ final class PetSceneView: SCNView {
                               heading: wanderer.heading,
                               scale: settings.sizeScale,
                               grazing: wanderer.idle == .graze,
-                              area: (area.minX, area.maxX, area.minZ, area.maxZ))
+                              area: (area.minX, area.maxX, area.minZ, area.maxZ),
+                              dockArea: dockArea)
     }
 
     // MARK: - Click-through
@@ -242,7 +245,26 @@ final class PetSceneView: SCNView {
 
         wanderer.area = CowWanderer.Area(minX: Float(minX), maxX: Float(maxX),
                                         minZ: Float(minZ), maxZ: Float(maxZ))
+        measureDockStrip()
         return true
+    }
+
+    /// The band of ground that shows along the bottom of the screen, where the Dock sits.
+    private func measureDockStrip() {
+        let corners = [
+            CGPoint(x: bounds.width * 0.1, y: 12),
+            CGPoint(x: bounds.width * 0.9, y: 12),
+            CGPoint(x: bounds.width * 0.1, y: 110),
+            CGPoint(x: bounds.width * 0.9, y: 110)
+        ]
+        let projected = corners.compactMap { groundPoint(at: $0) }
+        guard projected.count == corners.count else { return }
+
+        let xs = projected.map { $0.x }
+        let zs = projected.map { $0.z }
+        guard let minX = xs.min(), let maxX = xs.max(),
+              let minZ = zs.min(), let maxZ = zs.max() else { return }
+        dockArea = (Float(minX), Float(maxX), Float(minZ), Float(maxZ))
     }
 
     // MARK: - Mouse

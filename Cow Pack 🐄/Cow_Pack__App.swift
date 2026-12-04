@@ -26,8 +26,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var petView: PetSceneView?
     private var statusItem: NSStatusItem?
     private var hideItem: NSMenuItem?
-    private var modelMenu: NSMenu?
-    private var sizeMenu: NSMenu?
     private var settingsWindow: NSWindow?
     private var settingsModel: SettingsModel?
 
@@ -85,32 +83,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(version)
         menu.addItem(.separator())
 
-        let models = NSMenu()
-        for variant in CowVariant.all {
-            let entry = NSMenuItem(title: variant.title, action: #selector(selectVariant(_:)), keyEquivalent: "")
-            entry.target = self
-            entry.representedObject = variant.id
-            models.addItem(entry)
-        }
-        let modelItem = NSMenuItem(title: "Model", action: nil, keyEquivalent: "")
-        modelItem.submenu = models
-        menu.addItem(modelItem)
-        modelMenu = models
-
-        let sizes = NSMenu()
-        for size in CowSize.all {
-            let entry = NSMenuItem(title: size.title, action: #selector(selectSize(_:)), keyEquivalent: "")
-            entry.target = self
-            entry.representedObject = size.id
-            sizes.addItem(entry)
-        }
-        let sizeItem = NSMenuItem(title: "Size", action: nil, keyEquivalent: "")
-        sizeItem.submenu = sizes
-        menu.addItem(sizeItem)
-        sizeMenu = sizes
-
-        menu.addItem(.separator())
-
         let settingsEntry = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
         settingsEntry.target = self
         menu.addItem(settingsEntry)
@@ -143,23 +115,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func applySettings() {
         petView?.apply(settings: settings)
         settingsModel?.refresh()
-
-        for entry in modelMenu?.items ?? [] {
-            entry.state = (entry.representedObject as? String) == settings.variantID ? .on : .off
-        }
-        for entry in sizeMenu?.items ?? [] {
-            entry.state = (entry.representedObject as? String) == settings.sizeID ? .on : .off
-        }
-    }
-
-    @objc private func selectVariant(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? String else { return }
-        settings.variantID = id
-    }
-
-    @objc private func selectSize(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? String else { return }
-        settings.sizeID = id
     }
 
     @objc private func openSettings() {

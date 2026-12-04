@@ -429,16 +429,18 @@ final class CowWanderer {
         let bob = abs(sin(gait)) * 0.045 * motion * walking
         let float = sin(clock * 3.1) * 0.035 * airborne
         let breath = sin(clock * 1.9) * 0.014 * pose.breathing
-        let stepRhythm = cos(gait) * 0.012 * motion * walking
+        // A single-mesh model has no legs to bend, so it is kept level rather than tilted.
+        let tilt: Float = cow.hasLimbs ? 1 : 0.35
+        let stepRhythm = cos(gait) * 0.012 * motion * walking * tilt
         cow.rig.position = SCNVector3(0, CGFloat(bob + float + breath - pose.bodyDrop - 0.06 * airborne), 0)
         cow.rig.scale = SCNVector3(1, CGFloat(1 - pose.squash * 0.30), 1)
 
         // Carried by the scruff: nose up, body swinging after the mouse, everything floppy.
         let hang = -0.38 * airborne
         cow.rig.eulerAngles = SCNVector3(
-            CGFloat(hang + pose.bodyPitch + stepRhythm + leanSpring.value - 0.02 * sin(clock * 1.9) * pose.breathing),
+            CGFloat(hang + (pose.bodyPitch * tilt) + stepRhythm + leanSpring.value - 0.02 * sin(clock * 1.9) * pose.breathing),
             0,
-            CGFloat(sin(gait) * 0.022 * motion * walking + sin(clock * 2.3) * 0.05 * airborne + rollSpring.value)
+            CGFloat((sin(gait) * 0.022 * motion * walking + sin(clock * 2.3) * 0.05 * airborne) * tilt + rollSpring.value)
         )
 
         for (index, leg) in cow.legs.enumerated() {

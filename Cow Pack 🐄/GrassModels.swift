@@ -144,7 +144,12 @@ final class GrassPatch {
 
     // MARK: - Per frame
 
-    func update(cow: SCNVector3, heading: Float, scale: CGFloat, grazing: Bool, area: (minX: Float, maxX: Float, minZ: Float, maxZ: Float)) {
+    func update(cow: SCNVector3,
+                heading: Float,
+                scale: CGFloat,
+                grazing: Bool,
+                area: (minX: Float, maxX: Float, minZ: Float, maxZ: Float),
+                dockArea: (minX: Float, maxX: Float, minZ: Float, maxZ: Float)) {
         let delta: Float = 1.0 / 60.0
         clock += delta
 
@@ -174,12 +179,16 @@ final class GrassPatch {
         for (index, tuft) in wildNodes.enumerated() {
             wildTimers[index] -= delta
             if wildTimers[index] <= 0 {
-                wildTimers[index] = Float.random(in: 25...70)
-                let life: Float = Float.random(in: 18...40)
+                // Grass grows along the bottom of the screen, on the Dock strip.
+                let life: Float = Float.random(in: 22...45)
                 wildTimers[index] = life
-                tuft.position = SCNVector3(CGFloat(Float.random(in: area.minX...max(area.minX + 0.1, area.maxX))),
+                let minX = dockArea.minX
+                let maxX = max(dockArea.minX + 0.1, dockArea.maxX)
+                let minZ = dockArea.minZ
+                let maxZ = max(dockArea.minZ + 0.1, dockArea.maxZ)
+                tuft.position = SCNVector3(CGFloat(Float.random(in: minX...maxX)),
                                            0.01,
-                                           CGFloat(Float.random(in: area.minZ...max(area.minZ + 0.1, area.maxZ))))
+                                           CGFloat(Float.random(in: minZ...maxZ)))
                 let size = Float(scale) * Float.random(in: 0.8...1.1)
                 tuft.scale = SCNVector3(CGFloat(size), CGFloat(size), CGFloat(size))
                 tuft.isHidden = false
