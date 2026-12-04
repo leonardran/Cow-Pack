@@ -67,6 +67,8 @@ final class CowWanderer {
         var sleep: Float = 0
         /// How flat the body is squashed, which sells lying down for a model without limbs.
         var squash: Float = 0
+        /// Rolls a limbless model onto its side to lie down.
+        var roll: Float = 0
 
         mutating func ease(towards target: Pose, delta: Float, rate: Float) {
             let step = min(1, delta * rate)
@@ -80,6 +82,7 @@ final class CowWanderer {
             breathing += (target.breathing - breathing) * step
             sleep += (target.sleep - sleep) * step
             squash += (target.squash - squash) * step
+            roll += (target.roll - roll) * step
         }
     }
 
@@ -321,9 +324,10 @@ final class CowWanderer {
                 target.headPitch = 0.55
                 target.headYaw = 0.30
             } else {
-                target.bodyDrop = 0.30
-                target.bodyPitch = -0.06
-                target.squash = 1
+                // No legs to fold, so it lies over on its side instead of being squashed.
+                target.bodyDrop = 0.34
+                target.bodyPitch = -0.05
+                target.roll = 1.15
             }
             target.breathing = 1
             target.sleep = 1
@@ -443,16 +447,18 @@ final class CowWanderer {
         cow.rig.eulerAngles = SCNVector3(
             CGFloat(hang + (pose.bodyPitch * tilt) + stepRhythm + leanSpring.value - 0.02 * sin(clock * 1.9) * pose.breathing),
             0,
-            CGFloat((sin(gait) * 0.022 * motion * walking + sin(clock * 2.3) * 0.05 * airborne) * tilt + rollSpring.value)
+            CGFloat((sin(gait) * 0.022 * motion * walking + sin(clock * 2.3) * 0.05 * airborne) * tilt
+                    + rollSpring.value + pose.roll)
         )
 
+        let swingLimit = cow.legSwing
         for (index, leg) in cow.legs.enumerated() {
             let side: Float = index % 2 == 0 ? -1 : 1
-            let stride = sin(gait + legPhases[index]) * 0.42 * walking
-            let flutter = sin(clock * 5.0 + Float(index) * 1.7) * 0.20 * airborne
-            let hanging = legSprings[index].value
-            let foldForward = (index >= 2 ? pose.backFold : 0) + pose.lyingFold
-            let splay = side * (pose.legSplay + 0.26 * airborne)
+            let stride = sin(gait + legPhases[index]) * 0.42 * walking * swingLimit
+            let flutter = sin(clock * 5.0 + Float(index) * 1.7) * 0.20 * airborne * swingLimit
+            let hanging = legSprings[index].value * swingLimit
+            let foldForward = ((index >= 2 ? pose.backFold : 0) + pose.lyingFold) * swingLimit
+            let splay = side * (pose.legSplay + 0.26 * airborne) * swingLimit
             leg.eulerAngles = SCNVector3(CGFloat(stride + flutter + hanging + foldForward), 0, CGFloat(splay))
         }
 

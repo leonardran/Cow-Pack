@@ -39,10 +39,13 @@ struct SettingsView: View {
 
             Section("Sound") {
                 Toggle("Moo now and then", isOn: $settings.mooEnabled)
+                Text("Moo: “Mudchute cow 1” by Secretlondon, CC BY-SA 3.0, via Wikimedia Commons.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section {
-                Text("Classic and Minecraft are built in, with every leg animated. The three downloaded models are single meshes, so they move as a whole body. Everything but the cow itself is click-through, so grass never gets in the way.")
+                Text("Classic and Minecraft are built in, with every leg animated. “Cow” is cut into legs on load, so it steps too; the other two downloads are single meshes whose legs cannot be separated without tearing them, so they move as a whole. Everything but the cow itself is click-through, so grass never gets in the way.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }

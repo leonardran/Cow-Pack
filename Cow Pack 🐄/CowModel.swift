@@ -42,14 +42,16 @@ final class CowModel {
     let tail = SCNNode()
     /// Hips, in the order front-left, front-right, back-left, back-right. Empty for models that
     /// come as a single mesh, which are animated through the body instead.
-    let legs: [SCNNode]
+    private(set) var legs: [SCNNode]
     /// The little Z's that drift up while the cow sleeps.
     let zMarks: [SCNNode]
 
     /// True when the look has real limbs to pose. Imported models have none.
-    let hasLimbs: Bool
+    private(set) var hasLimbs: Bool
     /// How much whole-body motion the look needs; a limbless model leans on it for its life.
     let bodyMotion: CGFloat
+    /// How far the legs swing. Cut-out legs swing less, so the join at the body never opens up.
+    private(set) var legSwing: Float = 1
     /// False when the chosen model could not be loaded, so the caller can fall back.
     private(set) var loaded = true
     /// True for models placed by a skeleton rather than by their geometry bounds.
@@ -199,12 +201,164 @@ final class CowModel {
         }
         model.eulerAngles = SCNVector3(0, variant.yawOffset, 0)
 
+        // A single mesh still has legs in it: cut them out so each one can step on its own.
+        if !isSkinned, let split = CowModel.splitLegs(in: model) {
+            legs = split
+            hasLimbs = true
+            legSwing = 0.35
+        }
+
         // Empty pivots, so the body poses have somewhere to go.
         head.position = SCNVector3(0, Size.height * 0.72, Size.bodyLength * 0.45)
         tail.position = SCNVector3(0, Size.height * 0.66, -Size.bodyLength * 0.45)
         figure.addChildNode(head)
         figure.addChildNode(tail)
         figure.addChildNode(model)
+    }
+
+    /// Cuts the four legs out of a single-mesh model, so they can be animated like the built-in
+    /// cow's. Returns nil when the mesh does not clearly have four legs, and the model is then
+    /// animated as a whole instead.
+    private static func splitLegs(in model: SCNNode) -> [SCNNode]? {
+        guard let overall = bounds(of: model) else { return nil }
+        let height = overall.high.y - overall.low.y
+        let width = overall.high.x - overall.low.x
+        let depth = overall.high.z - overall.low.z
+        guard height > 0.01, width > 0.01, depth > 0.01 else { return nil }
+
+        let centerX = (overall.low.x + overall.high.x) / 2
+        let centerZ = (overall.low.z + overall.high.z) / 2
+
+        // Work on the node that carries most of the model (eyes and trims stay where they are).
+        var heaviest: SCNNode?
+        var heaviestTriangles = 0
+        model.enumerateHierarchy { node, _ in
+            guard let geometry = node.geometry else { return }
+            let triangles = geometry.elements.reduce(0) { $0 + $1.primitiveCount }
+            if triangles > heaviestTriangles {
+                heaviestTriangles = triangles
+                heaviest = node
+            }
+        }
+
+        guard let target = heaviest,
+              let geometry = target.geometry,
+              geometry.elements.count == 1,
+              let element = geometry.elements.first,
+              element.primitiveType == .triangles,
+              let vertexSource = geometry.sources(for: .vertex).first
+        else { return nil }
+
+        let positions = vertexPositions(of: vertexSource)
+        guard positions.count > 3 else { return nil }
+
+        let indices = triangleIndices(of: element, count: element.primitiveCount * 3)
+        guard indices.count >= 3 else { return nil }
+
+        // Classify every triangle by where its centre sits, in the model's own space.
+        var modelPositions = [SIMD3<Double>]()
+        modelPositions.reserveCapacity(positions.count)
+        for position in positions {
+            let converted = target.convertPosition(SCNVector3(CGFloat(position.x), CGFloat(position.y), CGFloat(position.z)),
+                                                   to: model)
+            modelPositions.append(SIMD3(Double(converted.x), Double(converted.y), Double(converted.z)))
+        }
+
+        let centreX = Double(centerX)
+        let centreZ = Double(centerZ)
+        let marginX = Double(width) * 0.12
+        let marginZ = Double(depth) * 0.12
+        let total = indices.count
+
+        func classify(legTopFraction: Double) -> [[UInt32]] {
+            var groups: [[UInt32]] = Array(repeating: [], count: 5)
+            let limitY = Double(overall.low.y) + Double(height) * legTopFraction
+
+            var triangle = 0
+            while triangle * 3 + 2 < indices.count {
+                let a = modelPositions[Int(indices[triangle * 3])]
+                let b = modelPositions[Int(indices[triangle * 3 + 1])]
+                let c = modelPositions[Int(indices[triangle * 3 + 2])]
+                let centre = (a + b + c) / 3
+
+                var group = 0
+                if centre.y < limitY, abs(centre.x - centreX) > marginX, abs(centre.z - centreZ) > marginZ {
+                    group = (centre.z > centreZ ? 1 : 3) + (centre.x > centreX ? 1 : 0)
+                }
+                groups[group].append(indices[triangle * 3])
+                groups[group].append(indices[triangle * 3 + 1])
+                groups[group].append(indices[triangle * 3 + 2])
+                triangle += 1
+            }
+            return groups
+        }
+
+        func isBalanced(_ groups: [[UInt32]]) -> Bool {
+            let legs = (1...4).map { groups[$0].count }
+            guard let smallest = legs.min(), let largest = legs.max(), largest > 0 else { return false }
+            guard Double(smallest) / Double(largest) >= 0.55 else { return false }
+            guard smallest >= total / 200 else { return false }
+            return groups[0].count > total / 10
+        }
+
+        // Cut as low as possible, so the body keeps its belly and only the legs move.
+        var chosen: [[UInt32]]?
+        for fraction in [0.30, 0.34, 0.38, 0.42, 0.46] {
+            let groups = classify(legTopFraction: fraction)
+            if isBalanced(groups) {
+                chosen = groups
+                break
+            }
+        }
+        guard let groups = chosen else { return nil }
+
+        let container = SCNNode()
+        container.transform = target.transform
+        let parent = target.parent ?? model
+        var hinges: [SCNNode] = []
+
+        for group in 0..<5 {
+            guard !groups[group].isEmpty else { continue }
+
+            let data = groups[group].withUnsafeBufferPointer { Data(buffer: $0) }
+            let newElement = SCNGeometryElement(data: data,
+                                                primitiveType: .triangles,
+                                                primitiveCount: groups[group].count / 3,
+                                                bytesPerIndex: 4)
+            let splitGeometry = SCNGeometry(sources: geometry.sources, elements: [newElement])
+            splitGeometry.materials = geometry.materials
+
+            if group == 0 {
+                container.addChildNode(SCNNode(geometry: splitGeometry))
+                continue
+            }
+
+            var low = SIMD3<Double>(repeating: .greatestFiniteMagnitude)
+            var high = SIMD3<Double>(repeating: -.greatestFiniteMagnitude)
+            for index in groups[group] {
+                let p = positions[Int(index)]
+                let point = SIMD3(Double(p.x), Double(p.y), Double(p.z))
+                low = SIMD3(min(low.x, point.x), min(low.y, point.y), min(low.z, point.z))
+                high = SIMD3(max(high.x, point.x), max(high.y, point.y), max(high.z, point.z))
+            }
+
+            // Hinge above the cut, inside the body, so the join stays hidden while it swings.
+            let hinge = SCNNode()
+            hinge.name = "leg"
+            hinge.position = SCNVector3(CGFloat((low.x + high.x) / 2),
+                                        CGFloat(high.y + Double(height) * 0.10),
+                                        CGFloat((low.z + high.z) / 2))
+
+            let legMesh = SCNNode(geometry: splitGeometry)
+            legMesh.position = SCNVector3(-hinge.position.x, -hinge.position.y, -hinge.position.z)
+            hinge.addChildNode(legMesh)
+            container.addChildNode(hinge)
+            hinges.append(hinge)
+        }
+
+        target.removeFromParentNode()
+        parent.addChildNode(container)
+        return hinges.count == 4 ? hinges : nil
     }
 
     /// The union of every geometry node's box, in `node`'s own space.
@@ -233,6 +387,41 @@ final class CowModel {
         }
 
         return found ? (low, high) : nil
+    }
+
+    private static func vertexPositions(of source: SCNGeometrySource) -> [SIMD3<Float>] {
+        let count = source.vectorCount
+        let stride = source.dataStride
+        let offset = source.dataOffset
+        var result = [SIMD3<Float>]()
+        result.reserveCapacity(count)
+        source.data.withUnsafeBytes { raw in
+            for index in 0..<count {
+                let base = offset + index * stride
+                let x = raw.loadUnaligned(fromByteOffset: base, as: Float.self)
+                let y = raw.loadUnaligned(fromByteOffset: base + 4, as: Float.self)
+                let z = raw.loadUnaligned(fromByteOffset: base + 8, as: Float.self)
+                result.append(SIMD3(x, y, z))
+            }
+        }
+        return result
+    }
+
+    private static func triangleIndices(of element: SCNGeometryElement, count: Int) -> [UInt32] {
+        element.data.withUnsafeBytes { raw in
+            var result = [UInt32]()
+            result.reserveCapacity(count)
+            if element.bytesPerIndex == 2 {
+                for index in 0..<count {
+                    result.append(UInt32(raw.loadUnaligned(fromByteOffset: index * 2, as: UInt16.self)))
+                }
+            } else {
+                for index in 0..<count {
+                    result.append(raw.loadUnaligned(fromByteOffset: index * 4, as: UInt32.self))
+                }
+            }
+            return result
+        }
     }
 
     // MARK: - Parts of the built-in cow

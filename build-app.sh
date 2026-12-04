@@ -85,6 +85,9 @@ fi
 if [ -d "$SOURCES_DIR/Resources/models" ]; then
     ditto "$SOURCES_DIR/Resources/models" "$OUTPUT/Contents/Resources/models"
 fi
+if [ -d "$SOURCES_DIR/Resources/Sounds" ]; then
+    ditto "$SOURCES_DIR/Resources/Sounds" "$OUTPUT/Contents/Resources/Sounds"
+fi
 
 cat > "$OUTPUT/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

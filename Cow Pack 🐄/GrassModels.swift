@@ -15,9 +15,9 @@ struct GrassVariant {
     let height: CGFloat
 
     static let all: [GrassVariant] = [
-        GrassVariant(id: "cartoon", title: "Cartoon Grass", resource: "cartoon-grass", height: 0.46),
-        GrassVariant(id: "minecraft", title: "Minecraft Grass", resource: "minecraft-grass", height: 0.50),
-        GrassVariant(id: "realistic", title: "Realistic Grass", resource: "realistic-grass", height: 0.44)
+        GrassVariant(id: "cartoon", title: "Cartoon Grass", resource: "cartoon-grass", height: 0.78),
+        GrassVariant(id: "minecraft", title: "Minecraft Grass", resource: "minecraft-grass", height: 0.92),
+        GrassVariant(id: "realistic", title: "Realistic Grass", resource: "realistic-grass", height: 0.72)
     ]
 
     static func named(_ id: String) -> GrassVariant? {
@@ -189,7 +189,7 @@ final class GrassPatch {
                 tuft.position = SCNVector3(CGFloat(Float.random(in: minX...maxX)),
                                            0.01,
                                            CGFloat(Float.random(in: minZ...maxZ)))
-                let size = Float(scale) * Float.random(in: 0.8...1.1)
+                let size = Float(scale) * Float.random(in: 0.95...1.25)
                 tuft.scale = SCNVector3(CGFloat(size), CGFloat(size), CGFloat(size))
                 tuft.isHidden = false
             }
