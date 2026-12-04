@@ -1,0 +1,375 @@
+//
+//  CowModel.swift
+//  Cow Pack 🐄
+//
+
+import AppKit
+import SceneKit
+
+/// The cow on the desktop: either the built-in one, assembled from SceneKit primitives, or one of
+/// the USDZ models in Resources/models, scaled and stood on the ground so the animation code can
+/// treat every cow the same way.
+///
+/// The hierarchy is always root (position, heading) -> rig (bob, lean, poses) -> figure (the look,
+/// scaled to size), with head, tail and legs as pivots the wanderer rotates.
+final class CowModel {
+
+    enum Size {
+        static let bodyWidth: CGFloat = 1.06
+        static let bodyHeight: CGFloat = 0.88
+        static let bodyLength: CGFloat = 2.00
+        static let legLength: CGFloat = 0.66
+        static let legThickness: CGFloat = 0.235
+        static let hipHeight: CGFloat = 0.66
+        static let bodyCenterY: CGFloat = hipHeight + bodyHeight / 2
+        /// The built-in cow's height; imported models are scaled to match it.
+        static let height: CGFloat = 1.81
+        /// Roughly half of the cow's footprint, used to keep it clear of the screen edges.
+        static let halfLength: CGFloat = 1.35
+    }
+
+    let variant: CowVariant
+    private let bundle: Bundle
+    /// Placed on the desktop: position and heading only.
+    let root = SCNNode()
+    /// Carries the figure so it can bob, lean and pose without moving the feet.
+    let rig = SCNNode()
+    /// Everything visible; scaling this resizes the cow.
+    let figure = SCNNode()
+    /// Pivot at the neck, so the head can nod.
+    let head = SCNNode()
+    /// Pivot at the tail base, so the tail can sway.
+    let tail = SCNNode()
+    /// Hips, in the order front-left, front-right, back-left, back-right. Empty for models that
+    /// come as a single mesh, which are animated through the body instead.
+    let legs: [SCNNode]
+    /// The little Z's that drift up while the cow sleeps.
+    let zMarks: [SCNNode]
+
+    /// True when the look has real limbs to pose. Imported models have none.
+    let hasLimbs: Bool
+    /// How much whole-body motion the look needs; a limbless model leans on it for its life.
+    let bodyMotion: CGFloat
+    /// False when the chosen model could not be loaded, so the caller can fall back.
+    private(set) var loaded = true
+    /// True for models placed by a skeleton rather than by their geometry bounds.
+    private(set) var isSkinned = false
+
+    init(variant: CowVariant = .classic, bundle: Bundle = .main) {
+        self.variant = variant
+        self.bundle = bundle
+        let imported = variant.resource != nil
+        legs = imported ? [] : CowModel.makeLegs()
+        hasLimbs = !imported
+        bodyMotion = 1.0
+        zMarks = CowModel.makeSleepMarks()
+
+        root.name = "cowRoot"
+        root.addChildNode(rig)
+        rig.addChildNode(figure)
+
+        if let resource = variant.resource {
+            buildImported(resource)
+        } else if variant.style == .minecraft {
+            buildMinecraft()
+        } else {
+            buildClassic()
+        }
+
+        zMarks.forEach { root.addChildNode($0) }
+    }
+
+    /// Resizes the cow without touching its position, heading or animation.
+    func setScale(_ factor: CGFloat) {
+        figure.scale = SCNVector3(factor, factor, factor)
+    }
+
+    // MARK: - The built-in cow
+
+    private func buildClassic() {
+        let body = CowModel.box(Size.bodyWidth, Size.bodyHeight, Size.bodyLength,
+                                chamfer: 0.15, material: CowModel.hideMaterial)
+        body.position = SCNVector3(0, Size.bodyCenterY, 0)
+        figure.addChildNode(body)
+
+        legs.forEach { figure.addChildNode($0) }
+
+        head.position = SCNVector3(0, Size.bodyCenterY + 0.10, Size.bodyLength / 2)
+        figure.addChildNode(head)
+        CowModel.assembleHead(on: head)
+
+        tail.position = SCNVector3(0, Size.bodyCenterY + 0.30, -Size.bodyLength / 2)
+        figure.addChildNode(tail)
+        CowModel.assembleTail(on: tail)
+    }
+
+    /// A blocky cow in the Minecraft spirit, built from square boxes so every leg can step.
+    private func buildMinecraft() {
+        let body = CowModel.box(1.08, 0.90, 2.05, chamfer: 0.0, material: CowModel.hideMaterial)
+        body.position = SCNVector3(0, Size.bodyCenterY, 0)
+        figure.addChildNode(body)
+
+        legs.forEach { figure.addChildNode($0) }
+
+        head.position = SCNVector3(0, Size.bodyCenterY + 0.12, Size.bodyLength / 2)
+        figure.addChildNode(head)
+
+        let skull = CowModel.box(0.78, 0.78, 0.78, chamfer: 0.0, material: CowModel.whiteMaterial)
+        skull.position = SCNVector3(0, 0.04, 0.40)
+        head.addChildNode(skull)
+
+        let cap = CowModel.box(0.82, 0.30, 0.80, chamfer: 0.0, material: CowModel.blackMaterial)
+        cap.position = SCNVector3(0, 0.40, 0.40)
+        head.addChildNode(cap)
+
+        let patch = CowModel.box(0.84, 0.44, 0.36, chamfer: 0.0, material: CowModel.blackMaterial)
+        patch.position = SCNVector3(0, 0.16, 0.60)
+        head.addChildNode(patch)
+
+        let muzzle = CowModel.box(0.52, 0.34, 0.16, chamfer: 0.0, material: CowModel.pinkMaterial)
+        muzzle.position = SCNVector3(0, -0.16, 0.82)
+        head.addChildNode(muzzle)
+
+        for side in [CGFloat(-1), CGFloat(1)] {
+            let horn = CowModel.box(0.14, 0.20, 0.14, chamfer: 0.0, material: CowModel.hornMaterial)
+            horn.position = SCNVector3(side * 0.26, 0.52, 0.42)
+            head.addChildNode(horn)
+
+            let eye = CowModel.box(0.14, 0.16, 0.06, chamfer: 0.0, material: CowModel.pupilMaterial)
+            eye.position = SCNVector3(side * 0.22, 0.14, 0.80)
+            head.addChildNode(eye)
+        }
+
+        tail.position = SCNVector3(0, Size.bodyCenterY + 0.36, -Size.bodyLength / 2)
+        figure.addChildNode(tail)
+
+        let strand = CowModel.box(0.10, 0.70, 0.10, chamfer: 0.0, material: CowModel.blackMaterial)
+        strand.position = SCNVector3(0, -0.35, 0)
+        tail.addChildNode(strand)
+    }
+
+    // MARK: - Imported USDZ models
+
+    private func buildImported(_ resource: String) {
+        guard let url = bundle.url(forResource: resource,
+                                   withExtension: "usdz",
+                                   subdirectory: "models"),
+              let scene = try? SCNScene(url: url, options: nil)
+        else {
+            loaded = false
+            return
+        }
+
+        let model = SCNNode()
+        scene.rootNode.childNodes.forEach { model.addChildNode($0) }
+
+        // Drop the cameras and lights that shipped with the model; this stage has its own.
+        var unwanted: [SCNNode] = []
+        model.enumerateHierarchy { node, _ in
+            if node.camera != nil || node.light != nil { unwanted.append(node) }
+        }
+        unwanted.forEach { $0.removeFromParentNode() }
+
+        // A skinned model is placed by its skeleton, so its geometry bounds do not describe what
+        // is drawn. Those models are only bound to a sensible size instead of being stood up.
+        model.enumerateHierarchy { node, _ in
+            if node.skinner != nil { isSkinned = true }
+        }
+
+        guard let box = CowModel.bounds(of: model) else {
+            loaded = false
+            return
+        }
+
+        if isSkinned {
+            let extent = max(box.high.x - box.low.x, max(box.high.y - box.low.y, box.high.z - box.low.z))
+            let scale = extent > 0.001 ? Size.bodyLength * 1.5 / extent : 1
+            model.scale = SCNVector3(scale, scale, scale)
+            model.position = SCNVector3(-(box.low.x + box.high.x) / 2 * scale,
+                                        Size.height * 0.5 - (box.low.y + box.high.y) / 2 * scale,
+                                        -(box.low.z + box.high.z) / 2 * scale)
+        } else {
+            // Stand it on the ground, centre it, and scale it to the built-in cow's height.
+            let height = box.high.y - box.low.y
+            let scale = height > 0.001 ? Size.height / height : 1
+            model.scale = SCNVector3(scale, scale, scale)
+            model.position = SCNVector3(-(box.low.x + box.high.x) / 2 * scale,
+                                        -box.low.y * scale,
+                                        -(box.low.z + box.high.z) / 2 * scale)
+        }
+        model.eulerAngles = SCNVector3(0, variant.yawOffset, 0)
+
+        // Empty pivots, so the body poses have somewhere to go.
+        head.position = SCNVector3(0, Size.height * 0.72, Size.bodyLength * 0.45)
+        tail.position = SCNVector3(0, Size.height * 0.66, -Size.bodyLength * 0.45)
+        figure.addChildNode(head)
+        figure.addChildNode(tail)
+        figure.addChildNode(model)
+    }
+
+    /// The union of every geometry node's box, in `node`'s own space.
+    static func bounds(of node: SCNNode) -> (low: SCNVector3, high: SCNVector3)? {
+        var low = SCNVector3(CGFloat.greatestFiniteMagnitude,
+                             CGFloat.greatestFiniteMagnitude,
+                             CGFloat.greatestFiniteMagnitude)
+        var high = SCNVector3(-CGFloat.greatestFiniteMagnitude,
+                              -CGFloat.greatestFiniteMagnitude,
+                              -CGFloat.greatestFiniteMagnitude)
+        var found = false
+
+        node.enumerateHierarchy { child, _ in
+            guard let geometry = child.geometry else { return }
+            let (minimum, maximum) = geometry.boundingBox
+            for x in [minimum.x, maximum.x] {
+                for y in [minimum.y, maximum.y] {
+                    for z in [minimum.z, maximum.z] {
+                        let point = child.convertPosition(SCNVector3(x, y, z), to: node)
+                        low = SCNVector3(min(low.x, point.x), min(low.y, point.y), min(low.z, point.z))
+                        high = SCNVector3(max(high.x, point.x), max(high.y, point.y), max(high.z, point.z))
+                        found = true
+                    }
+                }
+            }
+        }
+
+        return found ? (low, high) : nil
+    }
+
+    // MARK: - Parts of the built-in cow
+
+    private static func makeLegs() -> [SCNNode] {
+        let spots: [(x: CGFloat, z: CGFloat)] = [(-0.34, 0.58), (0.34, 0.58), (-0.34, -0.58), (0.34, -0.58)]
+        return spots.map { spot in
+            let hip = SCNNode()
+            hip.name = "leg"
+            hip.position = SCNVector3(spot.x, Size.hipHeight, spot.z)
+
+            let leg = box(Size.legThickness, Size.legLength, Size.legThickness + 0.02,
+                          chamfer: 0.05, material: blackMaterial)
+            leg.position = SCNVector3(0, -Size.legLength / 2, 0)
+            hip.addChildNode(leg)
+
+            let hoof = box(Size.legThickness + 0.02, 0.09, Size.legThickness + 0.04,
+                           chamfer: 0.035, material: hoofMaterial)
+            hoof.position = SCNVector3(0, -Size.legLength + 0.045, 0)
+            hip.addChildNode(hoof)
+            return hip
+        }
+    }
+
+    private static func assembleHead(on head: SCNNode) {
+        let skull = box(0.66, 0.64, 0.70, chamfer: 0.13, material: whiteMaterial)
+        skull.position = SCNVector3(0, 0.02, 0.36)
+        head.addChildNode(skull)
+
+        // The black cap that gives the Holstein its face pattern.
+        let cap = box(0.72, 0.28, 0.74, chamfer: 0.10, material: blackMaterial)
+        cap.position = SCNVector3(0, 0.30, 0.36)
+        head.addChildNode(cap)
+
+        let muzzle = box(0.46, 0.30, 0.24, chamfer: 0.08, material: pinkMaterial)
+        muzzle.position = SCNVector3(0, -0.14, 0.74)
+        head.addChildNode(muzzle)
+
+        for side in [CGFloat(-1), CGFloat(1)] {
+            let nostril = box(0.075, 0.10, 0.03, chamfer: 0.012, material: nostrilMaterial)
+            nostril.position = SCNVector3(side * 0.10, -0.13, 0.865)
+            head.addChildNode(nostril)
+
+            let eye = SCNNode()
+            eye.position = SCNVector3(side * 0.235, 0.12, 0.70)
+            let sclera = box(0.16, 0.16, 0.06, chamfer: 0.03, material: eyeWhiteMaterial)
+            eye.addChildNode(sclera)
+            let pupil = box(0.095, 0.105, 0.05, chamfer: 0.02, material: pupilMaterial)
+            pupil.position = SCNVector3(0, 0, 0.028)
+            eye.addChildNode(pupil)
+            let glint = SCNNode(geometry: SCNSphere(radius: 0.017))
+            glint.geometry?.firstMaterial = glintMaterial
+            glint.position = SCNVector3(0.020, 0.025, 0.050)
+            eye.addChildNode(glint)
+            head.addChildNode(eye)
+
+            let ear = box(0.12, 0.16, 0.30, chamfer: 0.05, material: blackMaterial)
+            ear.position = SCNVector3(side * 0.37, 0.20, 0.28)
+            ear.eulerAngles = SCNVector3(0, 0, side * -0.45)
+            head.addChildNode(ear)
+
+            let horn = SCNNode(geometry: SCNCone(topRadius: 0.015, bottomRadius: 0.07, height: 0.18))
+            horn.geometry?.firstMaterial = hornMaterial
+            horn.position = SCNVector3(side * 0.19, 0.50, 0.30)
+            horn.eulerAngles = SCNVector3(0, 0, side * -0.35)
+            head.addChildNode(horn)
+        }
+    }
+
+    private static func assembleTail(on tail: SCNNode) {
+        let strand = box(0.075, 0.52, 0.075, chamfer: 0.03, material: blackMaterial)
+        strand.position = SCNVector3(0, -0.26, 0)
+        tail.addChildNode(strand)
+
+        let tuft = box(0.14, 0.18, 0.13, chamfer: 0.05, material: blackMaterial)
+        tuft.position = SCNVector3(0, -0.56, 0)
+        tail.addChildNode(tuft)
+    }
+
+    /// Three billboarded "Z" planes that always face the camera; the wanderer moves and fades
+    /// them while the cow is asleep.
+    private static func makeSleepMarks() -> [SCNNode] {
+        (0..<3).map { _ in
+            let plane = SCNPlane(width: 0.26, height: 0.33)
+            let material = SCNMaterial()
+            material.lightingModel = .constant
+            material.diffuse.contents = CowTextures.sleepZ()
+            material.blendMode = .alpha
+            material.writesToDepthBuffer = false
+            material.isDoubleSided = true
+            plane.firstMaterial = material
+
+            let node = SCNNode(geometry: plane)
+            node.constraints = [SCNBillboardConstraint()]
+            node.opacity = 0
+            node.name = "sleepMark"
+            node.position = SCNVector3(0.32, 1.30, 0.80)
+            return node
+        }
+    }
+
+    // MARK: - Geometry and materials
+
+    private static func box(_ width: CGFloat, _ height: CGFloat, _ length: CGFloat,
+                            chamfer: CGFloat, material: SCNMaterial) -> SCNNode {
+        let geometry = SCNBox(width: width, height: height, length: length, chamferRadius: chamfer)
+        geometry.firstMaterial = material
+        return SCNNode(geometry: geometry)
+    }
+
+    private static func material(_ color: NSColor, roughness: CGFloat = 0.82) -> SCNMaterial {
+        let material = SCNMaterial()
+        material.lightingModel = .physicallyBased
+        material.diffuse.contents = color
+        material.metalness.contents = 0.0
+        material.roughness.contents = roughness
+        material.locksAmbientWithDiffuse = true
+        return material
+    }
+
+    private static let hideMaterial: SCNMaterial = {
+        let material = SCNMaterial()
+        material.lightingModel = .physicallyBased
+        material.diffuse.contents = CowTextures.hide()
+        material.metalness.contents = 0.0
+        material.roughness.contents = 0.80
+        material.locksAmbientWithDiffuse = true
+        return material
+    }()
+
+    private static let whiteMaterial = material(NSColor(srgbRed: 0.972, green: 0.965, blue: 0.945, alpha: 1))
+    private static let blackMaterial = material(NSColor(srgbRed: 0.106, green: 0.098, blue: 0.114, alpha: 1), roughness: 0.78)
+    private static let hoofMaterial = material(NSColor(srgbRed: 0.204, green: 0.188, blue: 0.208, alpha: 1), roughness: 0.55)
+    private static let pinkMaterial = material(NSColor(srgbRed: 0.957, green: 0.639, blue: 0.667, alpha: 1), roughness: 0.75)
+    private static let nostrilMaterial = material(NSColor(srgbRed: 0.812, green: 0.451, blue: 0.494, alpha: 1), roughness: 0.7)
+    private static let hornMaterial = material(NSColor(srgbRed: 0.937, green: 0.886, blue: 0.749, alpha: 1), roughness: 0.6)
+    private static let eyeWhiteMaterial = material(NSColor(white: 1.0, alpha: 1), roughness: 0.25)
+    private static let pupilMaterial = material(NSColor(srgbRed: 0.055, green: 0.051, blue: 0.063, alpha: 1), roughness: 0.18)
+    private static let glintMaterial = material(NSColor(white: 1.0, alpha: 1), roughness: 0.1)
+}
