@@ -17,6 +17,7 @@ final class CowSettings {
         static let grass = "grassChoice"
         static let grazingGrass = "grazingGrass"
         static let wildGrass = "wildGrass"
+        static let mooEnabled = "mooEnabled"
     }
 
     private let defaults: UserDefaults
@@ -42,6 +43,11 @@ final class CowSettings {
         didSet { guard wildGrass != oldValue else { return }; save(wildGrass, Key.wildGrass); onChange?() }
     }
 
+    /// Whether the cow may moo at all.
+    var mooEnabled: Bool {
+        didSet { guard mooEnabled != oldValue else { return }; save(mooEnabled, Key.mooEnabled); onChange?() }
+    }
+
     var sizeScale: CGFloat {
         CowSize.named(sizeID)?.scale ?? 1
     }
@@ -53,6 +59,7 @@ final class CowSettings {
         grassID = defaults.string(forKey: Key.grass) ?? "auto"
         grazingGrass = defaults.object(forKey: Key.grazingGrass) as? Bool ?? true
         wildGrass = defaults.object(forKey: Key.wildGrass) as? Bool ?? true
+        mooEnabled = defaults.object(forKey: Key.mooEnabled) as? Bool ?? true
     }
 
     private func save(_ value: Any, _ key: String) {

@@ -42,6 +42,9 @@ final class CowWanderer {
     private(set) var heading: Float = 0.7
     private(set) var isDragging = false
     private(set) var isFlying = false
+    /// True while the cow is walking along its route.
+    var isMoving: Bool { !isDragging && speed > 0.2 }
+
     /// How far off the ground the cow is: 0 walking, 1 held up in the air.
     private(set) var lift: Float = 0
     /// What it is doing right now, when it is not walking.

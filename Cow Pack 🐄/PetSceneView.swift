@@ -18,6 +18,9 @@ final class PetSceneView: SCNView {
     private var isDraggingCow = false
     private var needsAreaUpdate = true
     private var calibrationAttempts = 0
+    private let moo = MooEngine()
+    private var mooCountdown: Float = Float.random(in: 8...20)
+    private var dragMoved = false
     private var settings: CowSettings?
     private var appliedVariantID = ""
     private var appliedScale: CGFloat = 0
@@ -65,6 +68,7 @@ final class PetSceneView: SCNView {
         }
         guard isCowVisible else { return }
         wanderer.update(delta: delta)
+        updateMoo(delta: delta)
         updateGrass()
         updateClickThrough()
     }
@@ -97,6 +101,7 @@ final class PetSceneView: SCNView {
             appliedScale = settings.sizeScale
             rebuild(variantID: settings.variantID, scale: settings.sizeScale)
         }
+        moo.isMuted = !settings.mooEnabled
         petScene.grass.configure(cowID: settings.variantID,
                                  grassID: settings.grassID,
                                  grazing: settings.grazingGrass,
@@ -121,6 +126,16 @@ final class PetSceneView: SCNView {
 
         model.root.isHidden = !wasVisible
         petScene.shadowNode.isHidden = !wasVisible
+    }
+
+    /// A moo now and then, while the cow is actually walking.
+    private func updateMoo(delta: Float) {
+        guard isCowVisible else { return }
+        mooCountdown -= delta
+        guard mooCountdown <= 0 else { return }
+
+        mooCountdown = Float.random(in: 30...90)
+        if wanderer.isMoving { moo.moo() }
     }
 
     /// Grass follows the cow: a tuft at the muzzle while it grazes, wild tufts now and then.
@@ -280,12 +295,14 @@ final class PetSceneView: SCNView {
             return
         }
         isDraggingCow = true
+        dragMoved = false
         wanderer.beginDrag(at: ground)
         window?.ignoresMouseEvents = false
     }
 
     override func mouseDragged(with event: NSEvent) {
         guard isDraggingCow else { return }
+        dragMoved = true
         wanderer.startFlying()
         let point = convert(event.locationInWindow, from: nil)
         guard let ground = groundPoint(at: point) else { return }
@@ -299,5 +316,7 @@ final class PetSceneView: SCNView {
         }
         isDraggingCow = false
         wanderer.endDrag()
+        // A plain click is a poke, and the cow answers it.
+        if !dragMoved { moo.moo() }
     }
 }

@@ -37,6 +37,10 @@ struct SettingsView: View {
                 Toggle("Wild grass on the desktop now and then", isOn: $settings.wildGrass)
             }
 
+            Section("Sound") {
+                Toggle("Moo now and then", isOn: $settings.mooEnabled)
+            }
+
             Section {
                 Text("Classic and Minecraft are built in, with every leg animated. The three downloaded models are single meshes, so they move as a whole body. Everything but the cow itself is click-through, so grass never gets in the way.")
                     .font(.callout)
@@ -55,6 +59,7 @@ final class SettingsModel: ObservableObject {
     @Published var grassID: String { didSet { store.grassID = grassID } }
     @Published var grazingGrass: Bool { didSet { store.grazingGrass = grazingGrass } }
     @Published var wildGrass: Bool { didSet { store.wildGrass = wildGrass } }
+    @Published var mooEnabled: Bool { didSet { store.mooEnabled = mooEnabled } }
 
     private let store: CowSettings
 
@@ -65,6 +70,7 @@ final class SettingsModel: ObservableObject {
         grassID = store.grassID
         grazingGrass = store.grazingGrass
         wildGrass = store.wildGrass
+        mooEnabled = store.mooEnabled
     }
 
     /// Picks up changes made from the menu bar.
@@ -74,5 +80,6 @@ final class SettingsModel: ObservableObject {
         grassID = store.grassID
         grazingGrass = store.grazingGrass
         wildGrass = store.wildGrass
+        mooEnabled = store.mooEnabled
     }
 }
