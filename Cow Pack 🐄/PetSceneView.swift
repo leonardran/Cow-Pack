@@ -20,7 +20,6 @@ final class PetSceneView: SCNView {
     private var calibrationAttempts = 0
     private let moo = MooEngine()
     private var mooCountdown: Float = Float.random(in: 8...20)
-    private var dragMoved = false
     private var settings: CowSettings?
     private var appliedVariantID = ""
     private var appliedScale: CGFloat = 0
@@ -296,14 +295,12 @@ final class PetSceneView: SCNView {
             return
         }
         isDraggingCow = true
-        dragMoved = false
         wanderer.beginDrag(at: ground)
         window?.ignoresMouseEvents = false
     }
 
     override func mouseDragged(with event: NSEvent) {
         guard isDraggingCow else { return }
-        dragMoved = true
         wanderer.startFlying()
         let point = convert(event.locationInWindow, from: nil)
         guard let ground = groundPoint(at: point) else { return }
@@ -317,7 +314,5 @@ final class PetSceneView: SCNView {
         }
         isDraggingCow = false
         wanderer.endDrag()
-        // A plain click is a poke, and the cow answers it.
-        if !dragMoved { moo.moo() }
     }
 }
