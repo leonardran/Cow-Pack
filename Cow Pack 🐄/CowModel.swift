@@ -52,6 +52,11 @@ final class CowModel {
     let bodyMotion: CGFloat
     /// How far the legs swing. Cut-out legs swing less, so the join at the body never opens up.
     private(set) var legSwing: Float = 1
+    /// The imported model node, so it can be turned and scaled from the settings page.
+    private var importedNode: SCNNode?
+    private var baseScale: CGFloat = 1
+    private var turnDegrees: Double = 0
+    private var nudge: CGFloat = 1
     /// False when the chosen model could not be loaded, so the caller can fall back.
     private(set) var loaded = true
     /// True for models placed by a skeleton rather than by their geometry bounds.
@@ -83,7 +88,25 @@ final class CowModel {
 
     /// Resizes the cow without touching its position, heading or animation.
     func setScale(_ factor: CGFloat) {
-        figure.scale = SCNVector3(factor, factor, factor)
+        baseScale = factor
+        applyFigureScale()
+    }
+
+    /// Turns and resizes an imported model on top of the cow's size, for models whose export
+    /// needs a nudge to sit right.
+    func setModelNudge(turnDegrees: Double, scale: CGFloat) {
+        self.turnDegrees = turnDegrees
+        nudge = max(0.2, scale)
+        if let importedNode {
+            let turn = CGFloat(turnDegrees * .pi / 180) + variant.yawOffset
+            importedNode.eulerAngles = SCNVector3(importedNode.eulerAngles.x, turn, importedNode.eulerAngles.z)
+        }
+        applyFigureScale()
+    }
+
+    private func applyFigureScale() {
+        let total = baseScale * nudge
+        figure.scale = SCNVector3(total, total, total)
     }
 
     // MARK: - The built-in cow
@@ -184,12 +207,9 @@ final class CowModel {
         }
 
         if isSkinned {
-            let extent = max(box.high.x - box.low.x, max(box.high.y - box.low.y, box.high.z - box.low.z))
-            let scale = extent > 0.001 ? Size.bodyLength * 1.5 / extent : 1
-            model.scale = SCNVector3(scale, scale, scale)
-            model.position = SCNVector3(-(box.low.x + box.high.x) / 2 * scale,
-                                        Size.height * 0.5 - (box.low.y + box.high.y) / 2 * scale,
-                                        -(box.low.z + box.high.z) / 2 * scale)
+            // Its skeleton places the mesh, so the geometry bounds say nothing; the model is
+            // used as authored and can be turned or resized from the settings page.
+            _ = box
         } else {
             // Stand it on the ground, centre it, and scale it to the built-in cow's height.
             let height = box.high.y - box.low.y
@@ -200,9 +220,16 @@ final class CowModel {
                                         -(box.low.z + box.high.z) / 2 * scale)
         }
         model.eulerAngles = SCNVector3(0, variant.yawOffset, 0)
+        importedNode = model
 
         // A single mesh still has legs in it: cut them out so each one can step on its own.
-        if !isSkinned, let split = CowModel.splitLegs(in: model) {
+        if isSkinned {
+            if let bones = CowModel.legBones(in: model) {
+                legs = bones
+                hasLimbs = true
+                legSwing = 0.35
+            }
+        } else if let split = CowModel.splitLegs(in: model) {
             legs = split
             hasLimbs = true
             legSwing = 0.35
@@ -214,6 +241,66 @@ final class CowModel {
         figure.addChildNode(head)
         figure.addChildNode(tail)
         figure.addChildNode(model)
+    }
+
+    /// Finds the bone that drives each leg of a skinned model, looked up through the meshes that
+    /// are named after the legs (LegFL, LegFR, LegBL, LegBR).
+    private static func legBones(in model: SCNNode) -> [SCNNode]? {
+        var bones: [SCNNode] = []
+
+        for part in ["LegFL", "LegFR", "LegBL", "LegBR"] {
+            var meshNode: SCNNode?
+            model.enumerateHierarchy { node, _ in
+                guard let name = node.name, name.hasPrefix(part), node.skinner != nil else { return }
+                meshNode = node
+            }
+            guard let node = meshNode, let skinner = node.skinner, node.geometry != nil,
+                  let index = CowModel.dominantBone(of: skinner),
+                  index < skinner.bones.count
+            else { return nil }
+            bones.append(skinner.bones[index])
+        }
+
+        return bones.count == 4 ? bones : nil
+    }
+
+    /// The bone with the most influence over a skinned mesh.
+    private static func dominantBone(of skinner: SCNSkinner) -> Int? {
+        let indexSource = skinner.boneIndices
+        let weightSource = skinner.boneWeights
+        let count = min(indexSource.vectorCount, weightSource.vectorCount)
+        guard count > 0 else { return nil }
+        let slots = min(4, min(indexSource.componentsPerVector, weightSource.componentsPerVector))
+        guard slots >= 1 else { return nil }
+
+        var totals: [Int: Double] = [:]
+
+        indexSource.data.withUnsafeBytes { indexBytes in
+            weightSource.data.withUnsafeBytes { weightBytes in
+                for vertex in 0..<count {
+                    let indexBase = indexSource.dataOffset + vertex * indexSource.dataStride
+                    let weightBase = weightSource.dataOffset + vertex * weightSource.dataStride
+
+                    for slot in 0..<slots {
+                        let weight = Double(weightBytes.loadUnaligned(fromByteOffset: weightBase + slot * 4,
+                                                                      as: Float.self))
+                        guard weight > 0 else { continue }
+
+                        let bone: Int
+                        if indexSource.bytesPerComponent == 2 {
+                            bone = Int(indexBytes.loadUnaligned(fromByteOffset: indexBase + slot * 2,
+                                                                as: UInt16.self))
+                        } else {
+                            bone = Int(indexBytes.loadUnaligned(fromByteOffset: indexBase + slot * 4,
+                                                                as: UInt32.self))
+                        }
+                        totals[bone, default: 0] += weight
+                    }
+                }
+            }
+        }
+
+        return totals.max(by: { $0.value < $1.value })?.key
     }
 
     /// Cuts the four legs out of a single-mesh model, so they can be animated like the built-in

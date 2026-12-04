@@ -101,6 +101,7 @@ final class PetSceneView: SCNView {
             appliedScale = settings.sizeScale
             rebuild(variantID: settings.variantID, scale: settings.sizeScale)
         }
+        petScene.cow.setModelNudge(turnDegrees: Double(settings.modelTurn), scale: CGFloat(settings.modelScale))
         moo.isMuted = !settings.mooEnabled
         petScene.grass.configure(cowID: settings.variantID,
                                  grassID: settings.grassID,

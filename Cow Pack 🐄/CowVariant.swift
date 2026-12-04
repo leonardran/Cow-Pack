@@ -33,7 +33,8 @@ struct CowVariant {
 
     static let all: [CowVariant] = [
         classic,
-        CowVariant(id: "minecraft", title: "Minecraft Cow", style: .minecraft),
+        CowVariant(id: "minecraft", title: "Minecraft Cow (built in)", style: .minecraft),
+        CowVariant(id: "minecraft-model", title: "Minecraft Cow (model)", resource: "minecraft-cow"),
         CowVariant(id: "cow", title: "Cow", resource: "cow"),
         CowVariant(id: "cow-alt", title: "Cow 2", resource: "cow-alt"),
         CowVariant(id: "realistic", title: "Realistic Cow", resource: "realistic-cow")

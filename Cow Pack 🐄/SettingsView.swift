@@ -37,6 +37,23 @@ struct SettingsView: View {
                 Toggle("Wild grass on the desktop now and then", isOn: $settings.wildGrass)
             }
 
+            Section("Downloaded model") {
+                Picker("Turn it", selection: $settings.modelTurn) {
+                    Text("0°").tag(0)
+                    Text("90°").tag(90)
+                    Text("180°").tag(180)
+                    Text("270°").tag(270)
+                }
+                Picker("Extra size", selection: $settings.modelScale) {
+                    Text("Half").tag(0.5)
+                    Text("Smaller").tag(0.75)
+                    Text("As exported").tag(1.0)
+                    Text("Bigger").tag(1.5)
+                    Text("Twice").tag(2.0)
+                    Text("Triple").tag(3.0)
+                }
+            }
+
             Section("Sound") {
                 Toggle("Moo now and then", isOn: $settings.mooEnabled)
                 Text("Moo: “Mudchute cow 1” by Secretlondon, CC BY-SA 3.0, via Wikimedia Commons.")
@@ -63,6 +80,8 @@ final class SettingsModel: ObservableObject {
     @Published var grazingGrass: Bool { didSet { store.grazingGrass = grazingGrass } }
     @Published var wildGrass: Bool { didSet { store.wildGrass = wildGrass } }
     @Published var mooEnabled: Bool { didSet { store.mooEnabled = mooEnabled } }
+    @Published var modelTurn: Int { didSet { store.modelTurn = modelTurn } }
+    @Published var modelScale: Double { didSet { store.modelScale = modelScale } }
 
     private let store: CowSettings
 
@@ -74,6 +93,8 @@ final class SettingsModel: ObservableObject {
         grazingGrass = store.grazingGrass
         wildGrass = store.wildGrass
         mooEnabled = store.mooEnabled
+        modelTurn = store.modelTurn
+        modelScale = store.modelScale
     }
 
     /// Picks up changes made from the menu bar.
@@ -84,5 +105,7 @@ final class SettingsModel: ObservableObject {
         grazingGrass = store.grazingGrass
         wildGrass = store.wildGrass
         mooEnabled = store.mooEnabled
+        modelTurn = store.modelTurn
+        modelScale = store.modelScale
     }
 }

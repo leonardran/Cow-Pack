@@ -18,6 +18,8 @@ final class CowSettings {
         static let grazingGrass = "grazingGrass"
         static let wildGrass = "wildGrass"
         static let mooEnabled = "mooEnabled"
+        static let modelTurn = "modelTurn"
+        static let modelScale = "modelScale"
     }
 
     private let defaults: UserDefaults
@@ -43,6 +45,16 @@ final class CowSettings {
         didSet { guard wildGrass != oldValue else { return }; save(wildGrass, Key.wildGrass); onChange?() }
     }
 
+    /// How far to turn a downloaded model, in degrees, for exports that face the wrong way.
+    var modelTurn: Int {
+        didSet { guard modelTurn != oldValue else { return }; save(modelTurn, Key.modelTurn); onChange?() }
+    }
+
+    /// An extra size for a downloaded model, on top of the cow's own size.
+    var modelScale: Double {
+        didSet { guard modelScale != oldValue else { return }; save(modelScale, Key.modelScale); onChange?() }
+    }
+
     /// Whether the cow may moo at all.
     var mooEnabled: Bool {
         didSet { guard mooEnabled != oldValue else { return }; save(mooEnabled, Key.mooEnabled); onChange?() }
@@ -60,6 +72,8 @@ final class CowSettings {
         grazingGrass = defaults.object(forKey: Key.grazingGrass) as? Bool ?? true
         wildGrass = defaults.object(forKey: Key.wildGrass) as? Bool ?? true
         mooEnabled = defaults.object(forKey: Key.mooEnabled) as? Bool ?? true
+        modelTurn = defaults.object(forKey: Key.modelTurn) as? Int ?? 0
+        modelScale = defaults.object(forKey: Key.modelScale) as? Double ?? 1
     }
 
     private func save(_ value: Any, _ key: String) {
