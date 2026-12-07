@@ -5,34 +5,27 @@
 
 import AppKit
 import SceneKit
+import simd
 
-/// The cow on the desktop: either the built-in one, assembled from SceneKit primitives, or one of
-/// the USDZ models in Resources/models, scaled and stood on the ground so the animation code can
-/// treat every cow the same way.
+/// The cow on the desktop: the USDZ model in Resources/models, scaled and stood on the ground.
 ///
-/// The hierarchy is always root (position, heading) -> rig (bob, lean, poses) -> figure (the look,
-/// scaled to size), with head, tail and legs as pivots the wanderer rotates.
+/// The hierarchy is always root (position, heading) -> rig (lean, poses) -> figure (the look,
+/// scaled to size), with head and tail as empty pivots the wanderer poses. The model itself is
+/// drawn exactly as it was exported: no mesh is cut up or altered.
 final class CowModel {
 
     enum Size {
-        static let bodyWidth: CGFloat = 1.06
-        static let bodyHeight: CGFloat = 0.88
-        static let bodyLength: CGFloat = 2.00
-        static let legLength: CGFloat = 0.66
-        static let legThickness: CGFloat = 0.235
-        static let hipHeight: CGFloat = 0.66
-        static let bodyCenterY: CGFloat = hipHeight + bodyHeight / 2
-        /// The built-in cow's height; imported models are scaled to match it.
+        /// The model is scaled to this height.
         static let height: CGFloat = 1.81
-        /// Roughly half of the cow's footprint, used to keep it clear of the screen edges.
-        static let halfLength: CGFloat = 1.35
+        /// The length of the cow, used to place the head and tail pivots.
+        static let bodyLength: CGFloat = 2.00
     }
 
     let variant: CowVariant
     private let bundle: Bundle
     /// Placed on the desktop: position and heading only.
     let root = SCNNode()
-    /// Carries the figure so it can bob, lean and pose without moving the feet.
+    /// Carries the figure so it can lean and pose without moving the cow's place on the desktop.
     let rig = SCNNode()
     /// Everything visible; scaling this resizes the cow.
     let figure = SCNNode()
@@ -40,49 +33,65 @@ final class CowModel {
     let head = SCNNode()
     /// Pivot at the tail base, so the tail can sway.
     let tail = SCNNode()
-    /// Hips, in the order front-left, front-right, back-left, back-right. Empty for models that
-    /// come as a single mesh, which are animated through the body instead.
+    /// The collar around her neck, and the hinge the bell hangs from.
+    let bellPivot = SCNNode()
+    /// The model's own leg joints, in the order front-left, front-right, back-left, back-right,
+    /// when its skeleton exposes them. Empty for a model that is drawn as one piece.
     private(set) var legs: [SCNNode]
+    /// The skeleton built around a single mesh, which steps her legs without cutting it up.
+    private var legRig: LegRig?
+    /// Rest rotations keep the skeleton's joints in their authored pose between steps.
+    private(set) var legRestAngles: [SCNVector3] = []
     /// The little Z's that drift up while the cow sleeps.
     let zMarks: [SCNNode]
+    /// The name plate that floats above her, once she has been given a name.
+    private let nameTag = SCNNode()
+    /// The bubble she talks in, floating above her head.
+    private let speech = SCNNode()
+    /// How solid the bubble is drawn: the wanderer fades it in and out.
+    var speechOpacity: Float = 0 {
+        didSet { speech.opacity = CGFloat(min(1, max(0, speechOpacity))) }
+    }
 
-    /// True when the look has real limbs to pose. Imported models have none.
+    /// True when the look has limb joints that can be posed independently.
     private(set) var hasLimbs: Bool
-    /// How much whole-body motion the look needs; a limbless model leans on it for its life.
-    let bodyMotion: CGFloat
-    /// How far the legs swing. Cut-out legs swing less, so the join at the body never opens up.
-    private(set) var legSwing: Float = 1
+    /// How far the legs swing while the cow is carried.
+    private(set) var legSwing: Float = 0.85
     /// The imported model node, so it can be turned and scaled from the settings page.
     private var importedNode: SCNNode?
     private var baseScale: CGFloat = 1
     private var turnDegrees: Double = 0
     private var nudge: CGFloat = 1
-    /// False when the chosen model could not be loaded, so the caller can fall back.
+    /// False when the model could not be loaded.
     private(set) var loaded = true
     /// True for models placed by a skeleton rather than by their geometry bounds.
     private(set) var isSkinned = false
 
-    init(variant: CowVariant = .classic, bundle: Bundle = .main) {
+    init(variant: CowVariant = .cow, bundle: Bundle = .main) {
         self.variant = variant
         self.bundle = bundle
-        let imported = variant.resource != nil
-        legs = imported ? [] : CowModel.makeLegs()
-        hasLimbs = !imported
-        bodyMotion = 1.0
+        legs = []
+        hasLimbs = false
         zMarks = CowModel.makeSleepMarks()
 
         root.name = "cowRoot"
         root.addChildNode(rig)
         rig.addChildNode(figure)
 
-        if let resource = variant.resource {
-            buildImported(resource)
-        } else if variant.style == .minecraft {
-            buildMinecraft()
-        } else {
-            buildClassic()
-        }
+        nameTag.name = "namePlate"
+        nameTag.isHidden = true
+        nameTag.constraints = [SCNBillboardConstraint()]
+        root.addChildNode(nameTag)
 
+        speech.constraints = [SCNBillboardConstraint()]
+        speech.opacity = 0
+        speech.renderingOrder = 20
+        root.addChildNode(speech)
+
+        buildImported(variant.resource)
+        buildBell()
+
+        legRestAngles = legs.map(\.eulerAngles)
         zMarks.forEach { root.addChildNode($0) }
     }
 
@@ -90,7 +99,72 @@ final class CowModel {
     func setScale(_ factor: CGFloat) {
         baseScale = factor
         applyFigureScale()
+        layoutNameTag()
+        layoutSpeech()
     }
+
+    /// Puts what she is saying in a bubble over her head, where the wanderer fades it in and out.
+    func say(_ text: String) {
+        guard let bubble = CowTextures.speechBubble(text) else { return }
+
+        let plane = SCNPlane(width: bubble.size.width / Self.bubblePointsPerUnit,
+                             height: bubble.size.height / Self.bubblePointsPerUnit)
+        let material = SCNMaterial()
+        material.lightingModel = .constant
+        material.diffuse.contents = bubble.image
+        material.blendMode = .alpha
+        material.writesToDepthBuffer = false
+        material.isDoubleSided = true
+        plane.firstMaterial = material
+
+        speech.geometry = plane
+        layoutSpeech()
+    }
+
+    /// The bubble hangs above her head, clear of her name plate if she has one.
+    private func layoutSpeech() {
+        guard let geometry = speech.geometry else { return }
+        let scale = max(0.85, figureScale)
+        speech.scale = SCNVector3(scale, scale, scale)
+        let half = (geometry.boundingBox.max.y - geometry.boundingBox.min.y) / 2
+        speech.position = SCNVector3(0, CGFloat(Size.height) * figureScale + 0.62 + half * scale, 0)
+    }
+
+    /// How many pixels of a drawn bubble make one scene unit.
+    private static let bubblePointsPerUnit: CGFloat = 200
+
+    /// Gives her a name, shown on a small plate floating above her; no name, no plate.
+    func setName(_ name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let image = CowTextures.nameTag(trimmed) else {
+            nameTag.isHidden = true
+            nameTag.geometry = nil
+            return
+        }
+
+        let plane = SCNPlane(width: 1.1, height: 0.275)
+        let material = SCNMaterial()
+        material.lightingModel = .constant
+        material.diffuse.contents = image
+        material.blendMode = .alpha
+        material.writesToDepthBuffer = false
+        material.isDoubleSided = true
+        plane.firstMaterial = material
+
+        nameTag.geometry = plane
+        nameTag.isHidden = false
+        layoutNameTag()
+    }
+
+    /// The plate hangs just above her head and grows with her.
+    private func layoutNameTag() {
+        let scale = max(0.80, figureScale)
+        nameTag.scale = SCNVector3(scale, scale, scale)
+        nameTag.position = SCNVector3(0, CGFloat(Size.height) * figureScale + 0.30, 0)
+    }
+
+    /// How big she is drawn, which the name plate follows.
+    private var figureScale: CGFloat { baseScale * nudge }
 
     /// Turns and resizes an imported model on top of the cow's size, for models whose export
     /// needs a nudge to sit right.
@@ -109,71 +183,7 @@ final class CowModel {
         figure.scale = SCNVector3(total, total, total)
     }
 
-    // MARK: - The built-in cow
-
-    private func buildClassic() {
-        let body = CowModel.box(Size.bodyWidth, Size.bodyHeight, Size.bodyLength,
-                                chamfer: 0.15, material: CowModel.hideMaterial)
-        body.position = SCNVector3(0, Size.bodyCenterY, 0)
-        figure.addChildNode(body)
-
-        legs.forEach { figure.addChildNode($0) }
-
-        head.position = SCNVector3(0, Size.bodyCenterY + 0.10, Size.bodyLength / 2)
-        figure.addChildNode(head)
-        CowModel.assembleHead(on: head)
-
-        tail.position = SCNVector3(0, Size.bodyCenterY + 0.30, -Size.bodyLength / 2)
-        figure.addChildNode(tail)
-        CowModel.assembleTail(on: tail)
-    }
-
-    /// A blocky cow in the Minecraft spirit, built from square boxes so every leg can step.
-    private func buildMinecraft() {
-        let body = CowModel.box(1.08, 0.90, 2.05, chamfer: 0.0, material: CowModel.hideMaterial)
-        body.position = SCNVector3(0, Size.bodyCenterY, 0)
-        figure.addChildNode(body)
-
-        legs.forEach { figure.addChildNode($0) }
-
-        head.position = SCNVector3(0, Size.bodyCenterY + 0.12, Size.bodyLength / 2)
-        figure.addChildNode(head)
-
-        let skull = CowModel.box(0.78, 0.78, 0.78, chamfer: 0.0, material: CowModel.whiteMaterial)
-        skull.position = SCNVector3(0, 0.04, 0.40)
-        head.addChildNode(skull)
-
-        let cap = CowModel.box(0.82, 0.30, 0.80, chamfer: 0.0, material: CowModel.blackMaterial)
-        cap.position = SCNVector3(0, 0.40, 0.40)
-        head.addChildNode(cap)
-
-        let patch = CowModel.box(0.84, 0.44, 0.36, chamfer: 0.0, material: CowModel.blackMaterial)
-        patch.position = SCNVector3(0, 0.16, 0.60)
-        head.addChildNode(patch)
-
-        let muzzle = CowModel.box(0.52, 0.34, 0.16, chamfer: 0.0, material: CowModel.pinkMaterial)
-        muzzle.position = SCNVector3(0, -0.16, 0.82)
-        head.addChildNode(muzzle)
-
-        for side in [CGFloat(-1), CGFloat(1)] {
-            let horn = CowModel.box(0.14, 0.20, 0.14, chamfer: 0.0, material: CowModel.hornMaterial)
-            horn.position = SCNVector3(side * 0.26, 0.52, 0.42)
-            head.addChildNode(horn)
-
-            let eye = CowModel.box(0.14, 0.16, 0.06, chamfer: 0.0, material: CowModel.pupilMaterial)
-            eye.position = SCNVector3(side * 0.22, 0.14, 0.80)
-            head.addChildNode(eye)
-        }
-
-        tail.position = SCNVector3(0, Size.bodyCenterY + 0.36, -Size.bodyLength / 2)
-        figure.addChildNode(tail)
-
-        let strand = CowModel.box(0.10, 0.70, 0.10, chamfer: 0.0, material: CowModel.blackMaterial)
-        strand.position = SCNVector3(0, -0.35, 0)
-        tail.addChildNode(strand)
-    }
-
-    // MARK: - Imported USDZ models
+    // MARK: - The model
 
     private func buildImported(_ resource: String) {
         guard let url = bundle.url(forResource: resource,
@@ -211,7 +221,7 @@ final class CowModel {
             // used as authored and can be turned or resized from the settings page.
             _ = box
         } else {
-            // Stand it on the ground, centre it, and scale it to the built-in cow's height.
+            // Stand it on the ground, centre it, and scale it to the cow's height.
             let height = box.high.y - box.low.y
             let scale = height > 0.001 ? Size.height / height : 1
             model.scale = SCNVector3(scale, scale, scale)
@@ -222,10 +232,16 @@ final class CowModel {
         model.eulerAngles = SCNVector3(0, variant.yawOffset, 0)
         importedNode = model
 
-        // A single mesh still has legs in it: cut them out so each one can step on its own.
-        // Downloaded models are animated as one piece: cutting their legs out, or driving the
-        // bones of a skinned one, left them looking detached from the body. They keep the
-        // whole-body animation instead — the walk rhythm, the lean into turns, the idle poses.
+        // Use the authored skeleton joints where the model has them; otherwise bind the mesh to
+        // a small skeleton of our own, so her legs step without the mesh being cut up.
+        if isSkinned, let bones = CowModel.legBones(in: model) {
+            legs = bones
+            hasLimbs = true
+            legSwing = 0.85
+        } else if !isSkinned, let rig = CowModel.buildLegRig(in: model, tuning: variant.rig) {
+            legRig = rig
+            hasLimbs = true
+        }
 
         // Empty pivots, so the body poses have somewhere to go.
         head.position = SCNVector3(0, Size.height * 0.72, Size.bodyLength * 0.45)
@@ -235,9 +251,789 @@ final class CowModel {
         figure.addChildNode(model)
     }
 
-    /// Finds the bone that drives each leg of a skinned model, looked up through the meshes that
-    /// are named after the legs (LegFL, LegFR, LegBL, LegBR), and moves each bone's pivot to the
-    /// top of its leg. Without that the bone would swing the leg around the middle of the cow.
+    // MARK: - The leg skeleton
+
+    /// The rig that steps the model's own legs by hand: the pivots, the per-vertex weights and
+    /// the rest shape. Nothing is cut out of the mesh; its vertices are bent instead.
+    private struct LegRig {
+        let target: SCNNode
+        let geometry: SCNGeometry
+        /// Every vertex and normal of the mesh, in its own space, as it was exported.
+        let vertices: [SIMD3<Float>]
+        let normals: [SIMD3<Float>]?
+        /// Where each leg turns: a hip inside her body and a knee halfway down the leg.
+        let hips: [SIMD3<Float>]
+        let knees: [SIMD3<Float>]
+        /// The two bones of each leg, in the mesh's own space, so a hoof can be placed by folding
+        /// them instead of swinging the whole leg rigidly from the hip.
+        let thighs: [Float]
+        let shanks: [Float]
+        /// The base of her neck, which her head turns on.
+        let neck: SIMD3<Float>
+        /// Her tail's base, and the two ears: the points they swing from.
+        let tailBase: SIMD3<Float>
+        let ears: [SIMD3<Float>]
+        /// The model's left-right axis, its up axis and its forward axis, in the mesh's own space.
+        let axis: SIMD3<Float>
+        let upAxis: SIMD3<Float>
+        let forwardAxis: SIMD3<Float>
+        /// Body, hip, knee and head weight for every vertex, and which leg it belongs to.
+        let weights: [Float]
+        let legs: [UInt8]
+        /// Her middle, which her front half turns and dips on, and the middle of her belly.
+        let spineCentre: SIMD3<Float>
+        let bellyCentre: SIMD3<Float>
+        /// How much of the front half and of the belly each vertex is.
+        let shoulderWeights: [Float]
+        let bellyWeights: [Float]
+        /// How far down her tail each vertex is: 0 where it meets her rump, 1 at its tip.
+        let tailWeights: [Float]
+        let earWeights: [Float]
+        let earSides: [UInt8]
+        var deformed: Bool
+        /// The angles the mesh was last deformed for, so a held pose is not rebuilt every frame.
+        var lastPose: [Float] = []
+    }
+
+    /// The stride each leg starts its step at: a four-beat cow walk, left hind, left fore, right
+    /// hind, right fore, in the order front-left, front-right, back-left, back-right.
+    private static let legPhases: [Float] = [0.25, 0.75, 0, 0.5]
+    /// A trot is two beats, not four: her diagonal pairs move together, front-left with back-right.
+    private static let trotPhases: [Float] = [0, 0.5, 0.5, 0]
+
+    /// How far a hip swings forward and back at the ends of its step, in radians.
+    private static let stepReach: Float = 0.42
+    /// The share of the stride a hoof stays on the ground; the rest of it is in the air.
+    private static let stepDuty: Float = 0.62
+    /// A trot spends less of the stride on the ground, which leaves her briefly in the air between
+    /// one diagonal pair and the other.
+    private static let trotDuty: Float = 0.44
+    /// How high a hoof lifts through its swing, as a share of its leg's length.
+    private static let stepLift: Float = 0.14
+    private static let trotLift: Float = 0.20
+
+    /// The stride each leg starts its step at, part way from a four-beat walk to a two-beat trot.
+    private static func phases(trot: Float) -> [Float] {
+        guard trot > 0.001 else { return legPhases }
+        return (0..<4).map { legPhases[$0] + (trotPhases[$0] - legPhases[$0]) * trot }
+    }
+
+    /// Binds the mesh to a small skeleton of hips and knees. Returns nil when the mesh does not
+    /// clearly stand on four legs, and the model is then only posed as a whole.
+    private static func buildLegRig(in model: SCNNode, tuning: CowRigTuning) -> LegRig? {
+        guard let overall = bounds(of: model) else { return nil }
+        let lowX = Float(overall.low.x), highX = Float(overall.high.x)
+        let lowY = Float(overall.low.y), highY = Float(overall.high.y)
+        let lowZ = Float(overall.low.z), highZ = Float(overall.high.z)
+        let height = highY - lowY
+        let width = highX - lowX
+        guard height > 0.01, width > 0.01 else { return nil }
+
+        // The node carrying the body of the mesh; the eyes and trims stay where they are.
+        var heaviest: SCNNode?
+        var heaviestTriangles = 0
+        model.enumerateHierarchy { node, _ in
+            guard let geometry = node.geometry else { return }
+            let triangles = geometry.elements.reduce(0) { $0 + $1.primitiveCount }
+            if triangles > heaviestTriangles {
+                heaviestTriangles = triangles
+                heaviest = node
+            }
+        }
+
+        guard let target = heaviest,
+              let geometry = target.geometry,
+              geometry.elements.count == 1,
+              let element = geometry.elements.first,
+              element.primitiveType == .triangles,
+              let vertexSource = geometry.sources(for: .vertex).first
+        else { return nil }
+
+        let local = vertexPositions(of: vertexSource)
+        guard local.count > 3 else { return nil }
+
+        // Everything is worked out in the model's own space, where +y is up and +z is forward.
+        var points = [SIMD3<Float>]()
+        points.reserveCapacity(local.count)
+        for position in local {
+            let converted = target.convertPosition(SCNVector3(CGFloat(position.x),
+                                                               CGFloat(position.y),
+                                                               CGFloat(position.z)), to: model)
+            points.append(SIMD3(Float(converted.x), Float(converted.y), Float(converted.z)))
+        }
+
+        // The four hooves: the sole of each foot, which is the lowest part of each quadrant around her
+        // body. Averaging everything low in a quadrant drags the foot towards the belly between the
+        // legs, and on a long-bodied model that set the front feet back under her ribs.
+        let centreX = (lowX + highX) / 2
+        let centreZ = (lowZ + highZ) / 2
+        let soleLimit = lowY + height * 0.06
+        var lowest: [Int: (y: Float, x: Float, z: Float)] = [:]
+        for point in points {
+            let quadrant = (point.x > centreX ? 1 : 0) + (point.z > centreZ ? 2 : 0)
+            if let current = lowest[quadrant], current.y <= point.y { continue }
+            lowest[quadrant] = (point.y, point.x, point.z)
+        }
+        guard lowest.count == 4 else { return nil }
+
+        // Front-left, front-right, back-left, back-right: the front pair goes first, where the head
+        // is, so the wanderer poses the pair at the front of the cow as the front legs. Each foot is
+        // the low vertices lying within a hoof's width of its lowest point.
+        let footReach = width * 0.08
+        var hooves = [SIMD3<Float>]()
+        for quadrant in [2, 3, 0, 1] {
+            guard let corner = lowest[quadrant] else { return nil }
+            var sumX: Float = 0
+            var sumZ: Float = 0
+            var count: Float = 0
+            for point in points where point.y <= soleLimit {
+                let pointQuadrant = (point.x > centreX ? 1 : 0) + (point.z > centreZ ? 2 : 0)
+                guard pointQuadrant == quadrant else { continue }
+                let dx = point.x - corner.x
+                let dz = point.z - corner.z
+                guard dx * dx + dz * dz <= footReach * footReach else { continue }
+                sumX += point.x
+                sumZ += point.z
+                count += 1
+            }
+            guard count > 2 else { return nil }
+            hooves.append(SIMD3(sumX / count, 0, sumZ / count))
+        }
+
+        // How wide each leg is, so every vertex of a hoof follows it and not just its middle:
+        // a radius measured from the hoof's own vertices, with a soft edge beyond them.
+        var spreads = [Float](repeating: 0, count: 4)
+        for point in points where point.y <= soleLimit {
+            let key = (point.x > centreX ? 1 : 0) + (point.z > centreZ ? 2 : 0)
+            guard let index = [2: 0, 3: 1, 0: 2, 1: 3][key] else { continue }
+            let hoof = hooves[index]
+            let dx = point.x - hoof.x
+            let dz = point.z - hoof.z
+            spreads[index] = max(spreads[index], (dx * dx + dz * dz).squareRoot())
+        }
+
+        // The joints: hips at the top of each leg and knees halfway down, with a soft radius
+        // around each leg so only that leg's vertices follow it.
+        let kneeHeight = lowY + height * Float(tuning.kneeHeight)
+        let kneeBand = height * 0.05
+
+        // Every leg is a thin column that widens into her body at its own height. The underside of
+        // her belly lies between the legs, low down, and must stay behind with the body: a leg that
+        // reaches into it drags it about and pulls her underside out of shape with every step.
+        var tops = [Float](repeating: lowY + height * 0.4, count: 4)
+        var innerRadii = [Float](repeating: width * 0.05, count: 4)
+        var outerRadii = [Float](repeating: width * 0.07, count: 4)
+        let bands = 22
+        let bandHeight = height * 0.55 / Float(bands)
+        let reach = max(0.08, width * 0.16)
+
+        for index in 0..<4 {
+            let hoof = hooves[index]
+            var extents = [Float](repeating: 0, count: bands)
+            for band in 0..<bands {
+                let low = lowY + bandHeight * Float(band)
+                let high = low + bandHeight
+                var minX = Float.greatestFiniteMagnitude, maxX = -Float.greatestFiniteMagnitude
+                var minZ = Float.greatestFiniteMagnitude, maxZ = -Float.greatestFiniteMagnitude
+                for point in points where point.y >= low && point.y < high {
+                    let dx = point.x - hoof.x
+                    let dz = point.z - hoof.z
+                    guard dx * dx + dz * dz <= reach * reach else { continue }
+                    minX = min(minX, point.x); maxX = max(maxX, point.x)
+                    minZ = min(minZ, point.z); maxZ = max(maxZ, point.z)
+                }
+                guard minX.isFinite else { continue }
+                extents[band] = max(maxX - minX, maxZ - minZ)
+            }
+
+            // How wide each leg's hoof is, from the lowest vertices of that leg: this keeps the
+            // foot whole without ever taking hold of the body above it.
+            var thickness: Float = 0
+            // foot whole without ever taking hold of the body above it.
+            for band in 0..<min(5, bands) { thickness = max(thickness, extents[band]) }
+            innerRadii[index] = max(thickness * 0.62, width * 0.036)
+            outerRadii[index] = max(thickness * 0.80, width * 0.044)
+
+            // How far up the thin column reaches before it widens into her body.
+            var top = lowY + bandHeight * Float(min(4, bands))
+            for band in 4..<bands {
+                if extents[band] > thickness * 1.9 { break }
+                top = lowY + bandHeight * Float(band + 1)
+            }
+            tops[index] = min(top, lowY + height * 0.40)
+        }
+
+        // Her head and neck: the front of the mesh, above her chest and behind the muzzle.
+        let depth = highZ - lowZ
+        let neckLow = lowZ + depth * Float(tuning.neckLow)
+        let neckHigh = lowZ + depth * Float(tuning.neckHigh)
+        let chestLow = lowY + height * Float(tuning.chestLow)
+        let chestHigh = lowY + height * Float(tuning.chestHigh)
+        let neckZ = lowZ + depth * Float(tuning.neckDepth)
+        let neckY = lowY + height * Float(tuning.neckHeight)
+
+        // The per-vertex weights: her body stays put, her legs follow their hip and their knee.
+        var weights = [Float]()
+        var legs = [UInt8]()
+        var tailWeights = [Float]()
+        var earWeights = [Float]()
+        var earSides = [UInt8]()
+        var shoulderWeights = [Float]()
+        var bellyWeights = [Float]()
+        weights.reserveCapacity(points.count * 4)
+        legs.reserveCapacity(points.count)
+        tailWeights.reserveCapacity(points.count)
+        earWeights.reserveCapacity(points.count)
+        earSides.reserveCapacity(points.count)
+
+        for point in points {
+            var legWeight: Float = 0
+            var legIndex = 0
+            for (index, hoof) in hooves.enumerated() {
+                let dx = point.x - hoof.x
+                let dz = point.z - hoof.z
+                let along = (dx * dx + dz * dz).squareRoot() / max(0.01, spreads[index])
+                let vertical = 1 - smoothstep(tops[index] - height * 0.05, tops[index] + height * 0.01, point.y)
+                let weight = (1 - smoothstep(0.70, 1.05, along)) * vertical
+                if weight > legWeight {
+                    legWeight = weight
+                    legIndex = index
+                }
+            }
+
+            // Her head and the top of her neck turn on her neck, clear of her chest and legs.
+            let headPart = smoothstep(neckLow, neckHigh, point.z) * smoothstep(chestLow, chestHigh, point.y)
+            let head = min(1, max(0, headPart))
+
+            // A soft edge on the circle, not a hard change of weight across it: everything that
+            // belongs to this leg moves together, and the edge only thins out where the leg itself
+            // stops. That is what keeps a hoof from tearing into strips.
+            let leg = min(1, max(0, legWeight)) * (1 - head)
+            let hipPart = smoothstep(kneeHeight - kneeBand, kneeHeight + kneeBand, point.y)
+            weights.append((1 - leg) * (1 - head))
+            weights.append(leg * hipPart)
+            weights.append(leg * (1 - hipPart))
+            weights.append(head)
+            legs.append(UInt8(legIndex))
+
+            // Her tail is the thin strip of mesh that hangs behind her rump. It is measured along
+            // its length, so it curves after her instead of swinging like a stick: nothing at the
+            // root, the full swing at its tip.
+            let fromBack = (point.z - lowZ) / depth
+            let atBack = 1 - smoothstep(0.10, 0.17, fromBack)
+            let onMiddle = 1 - smoothstep(width * 0.05, width * 0.11, abs(point.x))
+            let aboveGround = smoothstep(lowY + height * 0.20, lowY + height * 0.30, point.y)
+            let downTheTail = min(1, max(0, (lowY + height * 0.795 - point.y) / (height * 0.42)))
+            tailWeights.append(atBack * onMiddle * aboveGround * downTheTail)
+
+            // Her ears are what reaches out to the sides at the top of her head, ahead of her neck.
+            let outToTheSide = smoothstep(width * 0.15, width * 0.24, abs(point.x))
+            let upHigh = smoothstep(lowY + height * 0.79, lowY + height * 0.86, point.y)
+            let atTheHead = smoothstep(0.78, 0.83, fromBack) * (1 - smoothstep(0.93, 0.97, fromBack))
+            earWeights.append(outToTheSide * upHigh * atTheHead)
+            earSides.append(point.x < 0 ? 0 : 1)
+
+            // Her front half, which turns and dips a little against her back half as she walks,
+            // and the soft middle of her belly, which swells with a breath.
+            shoulderWeights.append(smoothstep(0.35, 0.75, fromBack) * (1 - leg) * (1 - head))
+            let bellyAlong = smoothstep(0.30, 0.45, fromBack) * (1 - smoothstep(0.62, 0.80, fromBack))
+            let bellyUp = smoothstep(lowY + height * 0.18, lowY + height * 0.34, point.y)
+                * (1 - smoothstep(lowY + height * 0.62, lowY + height * 0.78, point.y))
+            bellyWeights.append(bellyAlong * bellyUp * (1 - leg) * (1 - head))
+        }
+
+        // The mesh's own space, where the pivots and the swing axis live, and its rest normals.
+        var vertices = [SIMD3<Float>]()
+        vertices.reserveCapacity(local.count)
+        for position in local {
+            vertices.append(SIMD3(Float(position.x), Float(position.y), Float(position.z)))
+        }
+
+        var hips = [SIMD3<Float>]()
+        var knees = [SIMD3<Float>]()
+        for (index, hoof) in hooves.enumerated() {
+            let hip = target.convertPosition(SCNVector3(CGFloat(hoof.x), CGFloat(tops[index]), CGFloat(hoof.z)),
+                                              from: model)
+            let knee = target.convertPosition(SCNVector3(CGFloat(hoof.x), CGFloat(kneeHeight), CGFloat(hoof.z)),
+                                               from: model)
+            hips.append(SIMD3(Float(hip.x), Float(hip.y), Float(hip.z)))
+            knees.append(SIMD3(Float(knee.x), Float(knee.y), Float(knee.z)))
+        }
+
+        // The two bones of each leg, measured in the mesh's own space: hip to knee, and knee to
+        // the ground. Placing a hoof by folding them is what keeps it on the ground it steps on.
+        var thighs = [Float]()
+        var shanks = [Float]()
+        for (index, hoof) in hooves.enumerated() {
+            let ground = target.convertPosition(SCNVector3(CGFloat(hoof.x), CGFloat(lowY), CGFloat(hoof.z)),
+                                                from: model)
+            let foot = SIMD3(Float(ground.x), Float(ground.y), Float(ground.z))
+            let thigh = simd_length(hips[index] - knees[index])
+            let shank = simd_length(knees[index] - foot)
+            guard thigh > 0.0001, shank > 0.0001 else { return nil }
+            thighs.append(thigh)
+            shanks.append(shank)
+        }
+
+        let neck = target.convertPosition(SCNVector3(0, CGFloat(neckY), CGFloat(neckZ)), from: model)
+
+        // Her middle and her belly, in the mesh's own space.
+        let middle = target.convertPosition(SCNVector3(0, CGFloat(lowY + height * 0.62),
+                                                       CGFloat(lowZ + depth * 0.50)), from: model)
+        let belly = target.convertPosition(SCNVector3(0, CGFloat(lowY + height * 0.45),
+                                                      CGFloat(lowZ + depth * 0.55)), from: model)
+
+        // Her tail swings from where it leaves her rump, and each ear from where it meets her head.
+        let tailAnchor = target.convertPosition(SCNVector3(0,
+                                                           CGFloat(lowY + height * 0.795),
+                                                           CGFloat(lowZ + depth * 0.135)),
+                                                from: model)
+        var earAnchors = [SIMD3<Float>]()
+        for side in [-1.0, 1.0] {
+            let ear = target.convertPosition(SCNVector3(CGFloat(side * Double(width * 0.18)),
+                                                        CGFloat(lowY + height * 0.85),
+                                                        CGFloat(lowZ + depth * 0.845)),
+                                             from: model)
+            earAnchors.append(SIMD3(Float(ear.x), Float(ear.y), Float(ear.z)))
+        }
+
+        let across = target.convertVector(SCNVector3(1, 0, 0), from: model)
+        let axis = SIMD3<Float>(Float(across.x), Float(across.y), Float(across.z))
+        let length = (axis.x * axis.x + axis.y * axis.y + axis.z * axis.z).squareRoot()
+
+        let upwards = target.convertVector(SCNVector3(0, 1, 0), from: model)
+        let up = SIMD3<Float>(Float(upwards.x), Float(upwards.y), Float(upwards.z))
+        let upLength = (up.x * up.x + up.y * up.y + up.z * up.z).squareRoot()
+
+        var restNormals: [SIMD3<Float>]?
+        if let normalSource = geometry.sources(for: .normal).first,
+           normalSource.bytesPerComponent == 4,
+           normalSource.componentsPerVector == 3 {
+            restNormals = vertexPositions(of: normalSource)
+        }
+
+        return LegRig(target: target,
+                      geometry: geometry,
+                      vertices: vertices,
+                      normals: restNormals,
+                      hips: hips,
+                      knees: knees,
+                      thighs: thighs,
+                      shanks: shanks,
+                      neck: SIMD3(Float(neck.x), Float(neck.y), Float(neck.z)),
+                      tailBase: SIMD3(Float(tailAnchor.x), Float(tailAnchor.y), Float(tailAnchor.z)),
+                      ears: earAnchors,
+                      axis: length > 0.0001 ? axis / length : SIMD3(1, 0, 0),
+                      upAxis: upLength > 0.0001 ? up / upLength : SIMD3(0, 1, 0),
+                      forwardAxis: simd_normalize(simd_cross(length > 0.0001 ? axis / length : SIMD3(1, 0, 0),
+                                                             upLength > 0.0001 ? up / upLength : SIMD3(0, 1, 0))),
+                      weights: weights,
+                      legs: legs,
+                      spineCentre: SIMD3(Float(middle.x), Float(middle.y), Float(middle.z)),
+                      bellyCentre: SIMD3(Float(belly.x), Float(belly.y), Float(belly.z)),
+                      shoulderWeights: shoulderWeights,
+                      bellyWeights: bellyWeights,
+                      tailWeights: tailWeights,
+                      earWeights: earWeights,
+                      earSides: earSides,
+                      deformed: false)
+    }
+
+    /// Where one hoof is in the stride: how far behind her hip it sits and how high it is held,
+    /// both as shares of its leg's length. On the ground it sweeps steadily back past her as her
+    /// weight crosses it; in the air it folds up and swings forward to land in front of her.
+    private static func hoof(phase: Float, reach: Float, lift: Float, duty: Float) -> (back: Float, up: Float) {
+        let stride = phase - floor(phase)
+        if stride < duty {
+            let stance = stride / duty
+            return (sin(reach * (2 * stance - 1)), 0)
+        }
+        let swing = (stride - duty) / (1 - duty)
+        let eased = swing * swing * (3 - 2 * swing)
+        return (sin(reach * (1 - 2 * eased)), sin(.pi * swing) * lift)
+    }
+
+    /// The hip and knee angles that put a hoof `back` behind and `lift` above the ground, both in
+    /// the mesh's own units: two bones folding at the knee, so the hoof follows the ground instead
+    /// of being swung away from it on a stiff leg.
+    private static func legAngles(back: Float, lift: Float, thigh: Float, shank: Float) -> (hip: Float, knee: Float) {
+        let total = thigh + shank
+        let down = total - lift
+        var span = (back * back + down * down).squareRoot()
+        span = min(max(span, abs(thigh - shank) + 0.001), total - 0.001)
+        let lean = atan2(back, max(down, 0.0001))
+        let cosine = min(1, max(-1, (span * span - thigh * thigh - shank * shank) / (2 * thigh * shank)))
+        let knee = acos(cosine)
+        let fold = atan2(shank * sin(knee), thigh + shank * cos(knee))
+        return (lean - fold, knee)
+    }
+
+    /// A smooth ramp from 0 at `edge0` to 1 at `edge1`.
+    private static func smoothstep(_ edge0: Float, _ edge1: Float, _ value: Float) -> Float {
+        guard edge1 > edge0 else { return value >= edge1 ? 1 : 0 }
+        let t = min(1, max(0, (value - edge0) / (edge1 - edge0)))
+        return t * t * (3 - 2 * t)
+    }
+
+    /// How large one unit of a node's own space is drawn in another's, so lengths measured in the
+    /// mesh can be given to the desktop in its own units whatever size the cow is shown at.
+    private static func worldScale(of node: SCNNode, to space: SCNNode) -> Float {
+        let unit = node.convertVector(SCNVector3(1, 0, 0), to: space)
+        let length = (Float(unit.x) * Float(unit.x)
+            + Float(unit.y) * Float(unit.y)
+            + Float(unit.z) * Float(unit.z)).squareRoot()
+        return length > 0.0001 ? length : 1
+    }
+
+    private static func vertexPositions(of source: SCNGeometrySource) -> [SIMD3<Float>] {
+        let count = source.vectorCount
+        let stride = source.dataStride
+        let offset = source.dataOffset
+        var result = [SIMD3<Float>]()
+        result.reserveCapacity(count)
+        source.data.withUnsafeBytes { raw in
+            for index in 0..<count {
+                let base = offset + index * stride
+                let x = raw.loadUnaligned(fromByteOffset: base, as: Float.self)
+                let y = raw.loadUnaligned(fromByteOffset: base + 4, as: Float.self)
+                let z = raw.loadUnaligned(fromByteOffset: base + 8, as: Float.self)
+                result.append(SIMD3(x, y, z))
+            }
+        }
+        return result
+    }
+
+    /// The same values as a geometry source, so a deformed mesh can be handed back to the scene.
+    private static func source(_ values: [SIMD3<Float>], semantic: SCNGeometrySource.Semantic) -> SCNGeometrySource? {
+        guard !values.isEmpty else { return nil }
+        var data = Data(count: values.count * 12)
+        data.withUnsafeMutableBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            for (index, value) in values.enumerated() {
+                let offset = index * 12
+                base.storeBytes(of: value.x, toByteOffset: offset, as: Float.self)
+                base.storeBytes(of: value.y, toByteOffset: offset + 4, as: Float.self)
+                base.storeBytes(of: value.z, toByteOffset: offset + 8, as: Float.self)
+            }
+        }
+        return SCNGeometrySource(data: data,
+                                  semantic: semantic,
+                                  vectorCount: values.count,
+                                  usesFloatComponents: true,
+                                  componentsPerVector: 3,
+                                  bytesPerComponent: 4,
+                                  dataOffset: 0,
+                                  dataStride: 12)
+    }
+
+    // MARK: - Stepping
+
+    /// Where in the walk cycle the legs are, and how much of the walk is happening at all.
+    var stride: Float = 0
+    var gaitAmount: Float = 0
+    /// How far the legs are folded under her by her pose: 0 standing, 1 lying down.
+    var legFold: Float = 0
+    /// How much longer her stride is than usual: 1 for her amble, more for a trot. Both the swing
+    /// of her legs and the distance she covers in one step are measured from it.
+    var strideReach: Float = 1
+    /// How much of a trot she is in: 0 her four-beat walk, 1 a two-beat trot with her diagonal
+    /// pairs together and a moment in the air between them.
+    var trot: Float = 0
+    /// How far her front half twists and dips against her back half, in radians, and how much her
+    /// chest and belly swell with a breath.
+    var spineTwist: Float = 0
+    var spineFlex: Float = 0
+    var bellyBreath: Float = 0
+    /// How far each leg hangs from the swing of being carried, in radians, front-left first.
+    var legDangle: [Float] = [0, 0, 0, 0]
+    /// How far each leg is moved by dancing, in radians: her front legs go up like arms.
+    var legDance: [Float] = [0, 0, 0, 0]
+    /// How much she is held up in the air, which lets her legs dangle when she is carried,
+    /// and the clock that times their sway.
+    var airborne: Float = 0
+    var carryClock: Float = 0
+    /// How far her head is turned and tilted, in radians, on her neck.
+    var headTurn: Float = 0
+    var headTilt: Float = 0
+    /// How far her head is squashed shut, which is how a blink reads on a single mesh.
+    var headSquash: Float = 0
+    /// Her tail, swinging side to side and lifted, in radians from where it hangs.
+    var tailSwing: Float = 0
+    var tailLift: Float = 0
+    /// How far each ear is raised, and how far both ears swivel together.
+    var earLeft: Float = 0
+    var earRight: Float = 0
+    var earTurn: Float = 0
+
+    /// How far her body has to sink this frame so the hooves that carry her stay on the ground,
+    /// in world units, with the small pitch and roll the four legs give her as they take her
+    /// weight. The wanderer applies all three to her rig.
+    private(set) var strideDrop: Float = 0
+    private(set) var stridePitch: Float = 0
+    private(set) var strideRoll: Float = 0
+    /// How far she travels, in world units, for one full four-beat step of every leg. The
+    /// wanderer measures her stride out in distance, so a hoof is never in the air too long.
+    private(set) var worldStride: Float = 1.3
+
+    /// Steps the legs: every hoof is placed on the ground, carried back under her and lifted
+    /// forward again on a leg that folds at the knee, and her body sinks onto whichever hoof is
+    /// reaching furthest, which is where the rise and fall of a walk comes from. Her mesh is
+    /// deformed by hand and handed back as a new geometry, so nothing is cut out of it and nothing
+    /// floats: standing still restores the model exactly as it was exported.
+    func poseMesh(delta: Float) {
+        guard let rig = legRig else { return }
+        let walks = min(1, max(0, gaitAmount))
+        let folding = min(1, max(0, legFold))
+        let dangle: Float = min(1, max(0, airborne))
+        let trotting = min(1, max(0, trot))
+        let phases = Self.phases(trot: trotting)
+        let duty = Self.stepDuty + (Self.trotDuty - Self.stepDuty) * trotting
+        let reach = Self.stepReach * max(0.4, strideReach) * walks
+        let lift = (Self.stepLift + (Self.trotLift - Self.stepLift) * trotting) * walks
+
+        var hipAngles = [Float](repeating: 0, count: 4)
+        var kneeAngles = [Float](repeating: 0, count: 4)
+        // How far her body has to sink for each hoof that is on the ground to reach it.
+        var sinks = [Float](repeating: 0, count: 4)
+
+        for index in 0..<4 {
+            let thigh = rig.thighs[index]
+            let shank = rig.shanks[index]
+            let total = thigh + shank
+            let (back, up) = Self.hoof(phase: stride + phases[index], reach: reach, lift: lift, duty: duty)
+            let angles = Self.legAngles(back: back * total, lift: up * total, thigh: thigh, shank: shank)
+
+            // A planted hoof at full reach needs her body lower by the drop of a tilted leg.
+            let cosine = max(0, 1 - back * back).squareRoot()
+            sinks[index] = up < 0.0005 ? total * (1 - cosine) : 0
+
+            // Carried, her legs hang loose and swing about a little, each on its own timing.
+            let step = Float(index)
+            let sway = sin(carryClock * 3.1 + step * 1.9) * 0.14 * dangle
+            let hangingKnee = (0.26 + sin(carryClock * 2.6 + step * 2.2) * 0.10) * dangle
+            let dancing = index < legDance.count ? legDance[index] : 0
+            hipAngles[index] = angles.hip * (1 - folding) - 0.42 * folding + sway
+                + (index < legDangle.count ? legDangle[index] : 0) * dangle
+                + dancing
+            kneeAngles[index] = angles.knee * (1 - folding) + 0.95 * folding + hangingKnee
+                + (index < legDance.count ? abs(legDance[index]) * 1.5 : 0)
+        }
+
+        // Her stride and the sink of her body are measured in her mesh's own space, so they are
+        // converted to the units of the desktop before the wanderer uses them.
+        let unit = Self.worldScale(of: rig.target, to: root)
+        var average: Float = 0
+        for index in 0..<4 { average += rig.thighs[index] + rig.shanks[index] }
+        average /= 4
+        // A straight leg cannot reach past its own length, so a hoof at the end of its step lands
+        // a little short of the lean it was asked for: the stride is measured with that in mind.
+        let lean = sin(Self.stepReach * max(0.4, strideReach))
+        let sweep = lean / (1 + lean * lean).squareRoot()
+        worldStride = max(0.3, 2 * average * sweep * unit / duty)
+
+        let deepest = sinks.max() ?? 0
+        let front = (sinks[0] + sinks[1]) / 2
+        let rear = (sinks[2] + sinks[3]) / 2
+        let left = (sinks[0] + sinks[2]) / 2
+        let right = (sinks[1] + sinks[3]) / 2
+        let ease = min(1, max(0, delta) * 22)
+        strideDrop += (deepest * unit - strideDrop) * ease
+        stridePitch += ((front - rear) * unit * 0.35 - stridePitch) * ease
+        strideRoll += ((left - right) * unit * 0.30 - strideRoll) * ease
+
+        // Her head nods with her front legs, and her neck gives her the whole reach of a step.
+        let nod = cos((stride + phases[0]) * 2 * .pi) * (0.06 + 0.04 * trotting) * walks
+        let sway = sin((stride + phases[0]) * 2 * .pi) * 0.05 * walks
+        let headYaw = min(0.9, max(-0.9, headTurn + sway))
+        let headPitch = min(0.8, max(-0.8, headTilt + nod))
+        let blink = min(0.6, max(0, headSquash))
+        // Her tail hangs and swings; each ear lifts and flicks on its own, and both swivel.
+        let tailSwing = min(1.0, max(-1.0, self.tailSwing))
+        let tailLift = min(1.0, max(-1.0, self.tailLift))
+        let earLeft = min(0.7, max(-0.7, self.earLeft))
+        let earRight = min(0.7, max(-0.7, self.earRight))
+        let earTurn = min(0.6, max(-0.6, self.earTurn))
+        let spineTwist = min(0.4, max(-0.4, self.spineTwist))
+        let spineFlex = min(0.3, max(-0.3, self.spineFlex))
+        let bellyBreath = min(1, max(0, self.bellyBreath))
+
+        // Standing still with straight legs is exactly the model as it was exported.
+        var pose = hipAngles + kneeAngles
+        pose.append(contentsOf: [headYaw, headPitch, blink, tailSwing, tailLift, earLeft, earRight,
+                                 earTurn, spineTwist, spineFlex, bellyBreath])
+        let standing = pose.allSatisfy { abs($0) < 0.002 }
+        if standing {
+            if rig.deformed {
+                rig.target.geometry = rig.geometry
+                legRig?.deformed = false
+                legRig?.lastPose = pose
+            }
+            return
+        }
+
+        // A held pose, such as sitting down, only has to be handed to the scene once.
+        let changed = pose.count != rig.lastPose.count
+            || zip(pose, rig.lastPose).contains { abs($0 - $1) > 0.0008 }
+        guard changed else { return }
+
+        let hipRotations = hipAngles.map { simd_quatf(angle: $0, axis: rig.axis) }
+        let kneeRotations = kneeAngles.map { simd_quatf(angle: $0, axis: rig.axis) }
+        var kneePivots = [SIMD3<Float>](repeating: .zero, count: 4)
+        for index in 0..<4 {
+            kneePivots[index] = rig.hips[index] + hipRotations[index].act(rig.knees[index] - rig.hips[index])
+        }
+
+        let headSpin = simd_quatf(angle: headYaw, axis: rig.upAxis)
+            * simd_quatf(angle: headPitch, axis: rig.axis)
+
+        // Her ears lift and turn: they follow her head, so they are turned about the points they
+        // join it at.
+        let earSpins = [earTurn, earTurn].enumerated().map { index, turn in
+            simd_quatf(angle: turn, axis: rig.upAxis)
+                * simd_quatf(angle: index == 0 ? -earLeft : earRight, axis: rig.forwardAxis)
+        }
+        let earPivots = (0..<2).map { side in
+            rig.neck + headSpin.act(rig.ears[side] - rig.neck)
+        }
+
+        let count = rig.vertices.count
+        var points = [SIMD3<Float>](repeating: .zero, count: count)
+        for index in 0..<count {
+            let vertex = rig.vertices[index]
+            let body = rig.weights[index * 4]
+            let hipWeight = rig.weights[index * 4 + 1]
+            let kneeWeight = rig.weights[index * 4 + 2]
+            let headWeight = rig.weights[index * 4 + 3]
+            let leg = Int(rig.legs[index])
+
+            var moved = vertex * body
+            if hipWeight > 0.0001 {
+                moved += (rig.hips[leg] + hipRotations[leg].act(vertex - rig.hips[leg])) * hipWeight
+            }
+            if kneeWeight > 0.0001 {
+                let spin = hipRotations[leg] * kneeRotations[leg]
+                moved += (kneePivots[leg] + spin.act(vertex - rig.knees[leg])) * kneeWeight
+            }
+            if headWeight > 0.0001 {
+                let relative = vertex - rig.neck
+                let closed = SIMD3<Float>(relative.x, relative.y * (1 - blink), relative.z)
+                moved += (rig.neck + headSpin.act(closed)) * headWeight
+            }
+            let bend = rig.tailWeights[index]
+            if bend > 0.0001 {
+                // A little further round the swing for every step down her tail, which is what
+                // makes it curving and loose rather than a stick turning on a hinge.
+                let spin = simd_quatf(angle: tailSwing * bend, axis: rig.forwardAxis)
+                    * simd_quatf(angle: tailLift * bend, axis: rig.axis)
+                moved = rig.tailBase + spin.act(moved - rig.tailBase)
+            }
+            let earWeight = rig.earWeights[index]
+            if earWeight > 0.0001 {
+                let side = Int(rig.earSides[index])
+                let anchor = earPivots[side]
+                moved += (anchor + earSpins[side].act(moved - anchor) - moved) * earWeight
+            }
+
+            // Her front half twisting and dipping against her back half, more the further forward
+            // it is, and her belly swelling out with a breath.
+            let shoulder = rig.shoulderWeights[index]
+            if shoulder > 0.0001, abs(spineTwist) > 0.0001 || abs(spineFlex) > 0.0001 {
+                let spin = simd_quatf(angle: spineTwist * shoulder, axis: rig.upAxis)
+                    * simd_quatf(angle: spineFlex * shoulder, axis: rig.axis)
+                moved = rig.spineCentre + spin.act(moved - rig.spineCentre)
+            }
+            let belly = rig.bellyWeights[index]
+            if belly > 0.0001, bellyBreath > 0.0001 {
+                moved += (moved - rig.bellyCentre) * bellyBreath * 0.06 * belly
+            }
+            points[index] = moved
+        }
+
+        var movedNormals = [SIMD3<Float>]()
+        if let restNormals = rig.normals {
+            movedNormals.reserveCapacity(count)
+            for index in 0..<count {
+                let body = rig.weights[index * 4]
+                let hipWeight = rig.weights[index * 4 + 1]
+                let kneeWeight = rig.weights[index * 4 + 2]
+                let headWeight = rig.weights[index * 4 + 3]
+                let leg = Int(rig.legs[index])
+                let rest = restNormals[index]
+
+                var normal = rest * body
+                if hipWeight > 0.0001 { normal += hipRotations[leg].act(rest) * hipWeight }
+                if kneeWeight > 0.0001 { normal += (hipRotations[leg] * kneeRotations[leg]).act(rest) * kneeWeight }
+                if headWeight > 0.0001 { normal += headSpin.act(rest) * headWeight }
+                let bend = rig.tailWeights[index]
+                if bend > 0.0001 {
+                    normal = (simd_quatf(angle: tailSwing * bend, axis: rig.forwardAxis)
+                        * simd_quatf(angle: tailLift * bend, axis: rig.axis)).act(normal)
+                }
+                let earWeight = rig.earWeights[index]
+                if earWeight > 0.0001 {
+                    let spin = earSpins[Int(rig.earSides[index])]
+                    normal += (spin.act(normal) - normal) * earWeight
+                }
+                let shoulder = rig.shoulderWeights[index]
+                if shoulder > 0.0001, abs(spineTwist) > 0.0001 || abs(spineFlex) > 0.0001 {
+                    normal = (simd_quatf(angle: spineTwist * shoulder, axis: rig.upAxis)
+                        * simd_quatf(angle: spineFlex * shoulder, axis: rig.axis)).act(normal)
+                }
+                movedNormals.append(simd_length(normal) > 0.0001 ? simd_normalize(normal) : rest)
+            }
+        }
+
+        guard let vertexSource = Self.source(points, semantic: .vertex) else { return }
+        var sources = rig.geometry.sources.filter { $0.semantic != .vertex && $0.semantic != .normal }
+        sources.append(vertexSource)
+        if let normalSource = Self.source(movedNormals, semantic: .normal) { sources.append(normalSource) }
+
+        let stepped = SCNGeometry(sources: sources, elements: rig.geometry.elements)
+        stepped.materials = rig.geometry.materials
+        rig.target.geometry = stepped
+        legRig?.deformed = true
+        legRig?.lastPose = pose
+    }
+
+    /// A leather collar around her neck with a small brass bell hanging from it on a hinge, so
+    /// the wanderer can swing it and tuck it away.
+    private func buildBell() {
+        let ring = SCNTorus(ringRadius: 0.20, pipeRadius: 0.022)
+        ring.ringSegmentCount = 40
+        ring.pipeSegmentCount = 12
+        ring.firstMaterial = CowModel.leatherMaterial
+        let collar = SCNNode(geometry: ring)
+        collar.position = SCNVector3(0, 1.28, 0.86)
+        // A torus lies flat by default; turned on its side it wraps around her neck.
+        collar.eulerAngles = SCNVector3(CGFloat.pi / 2, 0, 0)
+        figure.addChildNode(collar)
+
+        bellPivot.position = SCNVector3(0, 1.20, 0.92)
+        figure.addChildNode(bellPivot)
+
+        let body = SCNCylinder(radius: 0.052, height: 0.10)
+        body.firstMaterial = CowModel.brassMaterial
+        let bell = SCNNode(geometry: body)
+        bell.position = SCNVector3(0, -0.05, 0)
+        bellPivot.addChildNode(bell)
+
+        let rim = SCNTorus(ringRadius: 0.050, pipeRadius: 0.016)
+        rim.ringSegmentCount = 24
+        rim.pipeSegmentCount = 10
+        rim.firstMaterial = CowModel.brassMaterial
+        let rimNode = SCNNode(geometry: rim)
+        rimNode.position = SCNVector3(0, -0.10, 0)
+        bellPivot.addChildNode(rimNode)
+
+        let clapper = SCNSphere(radius: 0.020)
+        clapper.firstMaterial = CowModel.bellIronMaterial
+        let clapperNode = SCNNode(geometry: clapper)
+        clapperNode.position = SCNVector3(0, -0.078, 0.014)
+        bellPivot.addChildNode(clapperNode)
+    }
+
+    /// Finds the authored joint for each skinned leg mesh. Keep its original pivot and rotation;
+    /// changing either breaks the skin binding and makes the leg separate from the body.
     private static func legBones(in model: SCNNode) -> [SCNNode]? {
         var bones: [SCNNode] = []
 
@@ -251,27 +1047,10 @@ final class CowModel {
             guard let node = meshNode,
                   let skinner = node.skinner,
                   let index = CowModel.dominantBone(of: skinner),
-                  index < skinner.bones.count,
-                  let inverseBinds = skinner.boneInverseBindTransforms,
-                  index < inverseBinds.count,
-                  let bindBox = bounds(of: node)
+                  index < skinner.bones.count
             else { return nil }
 
-            let bone = skinner.bones[index]
-
-            // The top of the leg in bind space, taken into the bone's own space, becomes the hinge.
-            let centreX = (bindBox.low.x + bindBox.high.x) / 2
-            let centreZ = (bindBox.low.z + bindBox.high.z) / 2
-            let topCentre = SIMD4<Float>(Float(centreX), Float(bindBox.high.y), Float(centreZ), 1)
-
-            let inverseBind = float4x4(inverseBinds[index].scnMatrix4Value)
-            let hinge: SIMD4<Float> = inverseBind * topCentre
-            let hingeX = CGFloat(hinge.x / hinge.w)
-            let hingeY = CGFloat(hinge.y / hinge.w)
-            let hingeZ = CGFloat(hinge.z / hinge.w)
-            bone.pivot = SCNMatrix4MakeTranslation(hingeX, hingeY, hingeZ)
-
-            bones.append(bone)
+            bones.append(skinner.bones[index])
         }
 
         return bones.count == 4 ? bones : nil
@@ -316,151 +1095,6 @@ final class CowModel {
         return totals.max(by: { $0.value < $1.value })?.key
     }
 
-    /// Cuts the four legs out of a single-mesh model, so they can be animated like the built-in
-    /// cow's. Returns nil when the mesh does not clearly have four legs, and the model is then
-    /// animated as a whole instead.
-    private static func splitLegs(in model: SCNNode) -> [SCNNode]? {
-        guard let overall = bounds(of: model) else { return nil }
-        let height = overall.high.y - overall.low.y
-        let width = overall.high.x - overall.low.x
-        let depth = overall.high.z - overall.low.z
-        guard height > 0.01, width > 0.01, depth > 0.01 else { return nil }
-
-        let centerX = (overall.low.x + overall.high.x) / 2
-        let centerZ = (overall.low.z + overall.high.z) / 2
-
-        // Work on the node that carries most of the model (eyes and trims stay where they are).
-        var heaviest: SCNNode?
-        var heaviestTriangles = 0
-        model.enumerateHierarchy { node, _ in
-            guard let geometry = node.geometry else { return }
-            let triangles = geometry.elements.reduce(0) { $0 + $1.primitiveCount }
-            if triangles > heaviestTriangles {
-                heaviestTriangles = triangles
-                heaviest = node
-            }
-        }
-
-        guard let target = heaviest,
-              let geometry = target.geometry,
-              geometry.elements.count == 1,
-              let element = geometry.elements.first,
-              element.primitiveType == .triangles,
-              let vertexSource = geometry.sources(for: .vertex).first
-        else { return nil }
-
-        let positions = vertexPositions(of: vertexSource)
-        guard positions.count > 3 else { return nil }
-
-        let indices = triangleIndices(of: element, count: element.primitiveCount * 3)
-        guard indices.count >= 3 else { return nil }
-
-        // Classify every triangle by where its centre sits, in the model's own space.
-        var modelPositions = [SIMD3<Double>]()
-        modelPositions.reserveCapacity(positions.count)
-        for position in positions {
-            let converted = target.convertPosition(SCNVector3(CGFloat(position.x), CGFloat(position.y), CGFloat(position.z)),
-                                                   to: model)
-            modelPositions.append(SIMD3(Double(converted.x), Double(converted.y), Double(converted.z)))
-        }
-
-        let centreX = Double(centerX)
-        let centreZ = Double(centerZ)
-        let marginX = Double(width) * 0.12
-        let marginZ = Double(depth) * 0.12
-        let total = indices.count
-
-        func classify(legTopFraction: Double) -> [[UInt32]] {
-            var groups: [[UInt32]] = Array(repeating: [], count: 5)
-            let limitY = Double(overall.low.y) + Double(height) * legTopFraction
-
-            var triangle = 0
-            while triangle * 3 + 2 < indices.count {
-                let a = modelPositions[Int(indices[triangle * 3])]
-                let b = modelPositions[Int(indices[triangle * 3 + 1])]
-                let c = modelPositions[Int(indices[triangle * 3 + 2])]
-                let centre = (a + b + c) / 3
-
-                var group = 0
-                if centre.y < limitY, abs(centre.x - centreX) > marginX, abs(centre.z - centreZ) > marginZ {
-                    group = (centre.z > centreZ ? 1 : 3) + (centre.x > centreX ? 1 : 0)
-                }
-                groups[group].append(indices[triangle * 3])
-                groups[group].append(indices[triangle * 3 + 1])
-                groups[group].append(indices[triangle * 3 + 2])
-                triangle += 1
-            }
-            return groups
-        }
-
-        func isBalanced(_ groups: [[UInt32]]) -> Bool {
-            let legs = (1...4).map { groups[$0].count }
-            guard let smallest = legs.min(), let largest = legs.max(), largest > 0 else { return false }
-            guard Double(smallest) / Double(largest) >= 0.55 else { return false }
-            guard smallest >= total / 200 else { return false }
-            return groups[0].count > total / 10
-        }
-
-        // Cut as low as possible, so the body keeps its belly and only the legs move.
-        var chosen: [[UInt32]]?
-        for fraction in [0.30, 0.34, 0.38, 0.42, 0.46] {
-            let groups = classify(legTopFraction: fraction)
-            if isBalanced(groups) {
-                chosen = groups
-                break
-            }
-        }
-        guard let groups = chosen else { return nil }
-
-        let container = SCNNode()
-        container.transform = target.transform
-        let parent = target.parent ?? model
-        var hinges: [SCNNode] = []
-
-        for group in 0..<5 {
-            guard !groups[group].isEmpty else { continue }
-
-            let data = groups[group].withUnsafeBufferPointer { Data(buffer: $0) }
-            let newElement = SCNGeometryElement(data: data,
-                                                primitiveType: .triangles,
-                                                primitiveCount: groups[group].count / 3,
-                                                bytesPerIndex: 4)
-            let splitGeometry = SCNGeometry(sources: geometry.sources, elements: [newElement])
-            splitGeometry.materials = geometry.materials
-
-            if group == 0 {
-                container.addChildNode(SCNNode(geometry: splitGeometry))
-                continue
-            }
-
-            var low = SIMD3<Double>(repeating: .greatestFiniteMagnitude)
-            var high = SIMD3<Double>(repeating: -.greatestFiniteMagnitude)
-            for index in groups[group] {
-                let p = positions[Int(index)]
-                let point = SIMD3(Double(p.x), Double(p.y), Double(p.z))
-                low = SIMD3(min(low.x, point.x), min(low.y, point.y), min(low.z, point.z))
-                high = SIMD3(max(high.x, point.x), max(high.y, point.y), max(high.z, point.z))
-            }
-
-            // Hinge above the cut, inside the body, so the join stays hidden while it swings.
-            let hinge = SCNNode()
-            hinge.name = "leg"
-            hinge.position = SCNVector3(CGFloat((low.x + high.x) / 2),
-                                        CGFloat(high.y + Double(height) * 0.16),
-                                        CGFloat((low.z + high.z) / 2))
-
-            let legMesh = SCNNode(geometry: splitGeometry)
-            legMesh.position = SCNVector3(-hinge.position.x, -hinge.position.y, -hinge.position.z)
-            hinge.addChildNode(legMesh)
-            container.addChildNode(hinge)
-            hinges.append(hinge)
-        }
-
-        target.removeFromParentNode()
-        parent.addChildNode(container)
-        return hinges.count == 4 ? hinges : nil
-    }
-
     /// The union of every geometry node's box, in `node`'s own space.
     static func bounds(of node: SCNNode) -> (low: SCNVector3, high: SCNVector3)? {
         var low = SCNVector3(CGFloat.greatestFiniteMagnitude,
@@ -489,118 +1123,6 @@ final class CowModel {
         return found ? (low, high) : nil
     }
 
-    private static func vertexPositions(of source: SCNGeometrySource) -> [SIMD3<Float>] {
-        let count = source.vectorCount
-        let stride = source.dataStride
-        let offset = source.dataOffset
-        var result = [SIMD3<Float>]()
-        result.reserveCapacity(count)
-        source.data.withUnsafeBytes { raw in
-            for index in 0..<count {
-                let base = offset + index * stride
-                let x = raw.loadUnaligned(fromByteOffset: base, as: Float.self)
-                let y = raw.loadUnaligned(fromByteOffset: base + 4, as: Float.self)
-                let z = raw.loadUnaligned(fromByteOffset: base + 8, as: Float.self)
-                result.append(SIMD3(x, y, z))
-            }
-        }
-        return result
-    }
-
-    private static func triangleIndices(of element: SCNGeometryElement, count: Int) -> [UInt32] {
-        element.data.withUnsafeBytes { raw in
-            var result = [UInt32]()
-            result.reserveCapacity(count)
-            if element.bytesPerIndex == 2 {
-                for index in 0..<count {
-                    result.append(UInt32(raw.loadUnaligned(fromByteOffset: index * 2, as: UInt16.self)))
-                }
-            } else {
-                for index in 0..<count {
-                    result.append(raw.loadUnaligned(fromByteOffset: index * 4, as: UInt32.self))
-                }
-            }
-            return result
-        }
-    }
-
-    // MARK: - Parts of the built-in cow
-
-    private static func makeLegs() -> [SCNNode] {
-        let spots: [(x: CGFloat, z: CGFloat)] = [(-0.34, 0.58), (0.34, 0.58), (-0.34, -0.58), (0.34, -0.58)]
-        return spots.map { spot in
-            let hip = SCNNode()
-            hip.name = "leg"
-            hip.position = SCNVector3(spot.x, Size.hipHeight, spot.z)
-
-            let leg = box(Size.legThickness, Size.legLength, Size.legThickness + 0.02,
-                          chamfer: 0.05, material: blackMaterial)
-            leg.position = SCNVector3(0, -Size.legLength / 2, 0)
-            hip.addChildNode(leg)
-
-            let hoof = box(Size.legThickness + 0.02, 0.09, Size.legThickness + 0.04,
-                           chamfer: 0.035, material: hoofMaterial)
-            hoof.position = SCNVector3(0, -Size.legLength + 0.045, 0)
-            hip.addChildNode(hoof)
-            return hip
-        }
-    }
-
-    private static func assembleHead(on head: SCNNode) {
-        let skull = box(0.66, 0.64, 0.70, chamfer: 0.13, material: whiteMaterial)
-        skull.position = SCNVector3(0, 0.02, 0.36)
-        head.addChildNode(skull)
-
-        // The black cap that gives the Holstein its face pattern.
-        let cap = box(0.72, 0.28, 0.74, chamfer: 0.10, material: blackMaterial)
-        cap.position = SCNVector3(0, 0.30, 0.36)
-        head.addChildNode(cap)
-
-        let muzzle = box(0.46, 0.30, 0.24, chamfer: 0.08, material: pinkMaterial)
-        muzzle.position = SCNVector3(0, -0.14, 0.74)
-        head.addChildNode(muzzle)
-
-        for side in [CGFloat(-1), CGFloat(1)] {
-            let nostril = box(0.075, 0.10, 0.03, chamfer: 0.012, material: nostrilMaterial)
-            nostril.position = SCNVector3(side * 0.10, -0.13, 0.865)
-            head.addChildNode(nostril)
-
-            let eye = SCNNode()
-            eye.position = SCNVector3(side * 0.235, 0.12, 0.70)
-            let sclera = box(0.16, 0.16, 0.06, chamfer: 0.03, material: eyeWhiteMaterial)
-            eye.addChildNode(sclera)
-            let pupil = box(0.095, 0.105, 0.05, chamfer: 0.02, material: pupilMaterial)
-            pupil.position = SCNVector3(0, 0, 0.028)
-            eye.addChildNode(pupil)
-            let glint = SCNNode(geometry: SCNSphere(radius: 0.017))
-            glint.geometry?.firstMaterial = glintMaterial
-            glint.position = SCNVector3(0.020, 0.025, 0.050)
-            eye.addChildNode(glint)
-            head.addChildNode(eye)
-
-            let ear = box(0.12, 0.16, 0.30, chamfer: 0.05, material: blackMaterial)
-            ear.position = SCNVector3(side * 0.37, 0.20, 0.28)
-            ear.eulerAngles = SCNVector3(0, 0, side * -0.45)
-            head.addChildNode(ear)
-
-            let horn = SCNNode(geometry: SCNCone(topRadius: 0.015, bottomRadius: 0.07, height: 0.18))
-            horn.geometry?.firstMaterial = hornMaterial
-            horn.position = SCNVector3(side * 0.19, 0.50, 0.30)
-            horn.eulerAngles = SCNVector3(0, 0, side * -0.35)
-            head.addChildNode(horn)
-        }
-    }
-
-    private static func assembleTail(on tail: SCNNode) {
-        let strand = box(0.075, 0.52, 0.075, chamfer: 0.03, material: blackMaterial)
-        strand.position = SCNVector3(0, -0.26, 0)
-        tail.addChildNode(strand)
-
-        let tuft = box(0.14, 0.18, 0.13, chamfer: 0.05, material: blackMaterial)
-        tuft.position = SCNVector3(0, -0.56, 0)
-        tail.addChildNode(tuft)
-    }
-
     /// Three billboarded "Z" planes that always face the camera; the wanderer moves and fades
     /// them while the cow is asleep.
     private static func makeSleepMarks() -> [SCNNode] {
@@ -623,42 +1145,23 @@ final class CowModel {
         }
     }
 
-    // MARK: - Geometry and materials
+    // MARK: - Materials
 
-    private static func box(_ width: CGFloat, _ height: CGFloat, _ length: CGFloat,
-                            chamfer: CGFloat, material: SCNMaterial) -> SCNNode {
-        let geometry = SCNBox(width: width, height: height, length: length, chamferRadius: chamfer)
-        geometry.firstMaterial = material
-        return SCNNode(geometry: geometry)
-    }
-
-    private static func material(_ color: NSColor, roughness: CGFloat = 0.82) -> SCNMaterial {
+    private static func material(_ colour: NSColor, roughness: CGFloat, metalness: CGFloat) -> SCNMaterial {
         let material = SCNMaterial()
         material.lightingModel = .physicallyBased
-        material.diffuse.contents = color
-        material.metalness.contents = 0.0
+        material.diffuse.contents = colour
         material.roughness.contents = roughness
+        material.metalness.contents = metalness
         material.locksAmbientWithDiffuse = true
         return material
     }
 
-    private static let hideMaterial: SCNMaterial = {
-        let material = SCNMaterial()
-        material.lightingModel = .physicallyBased
-        material.diffuse.contents = CowTextures.hide()
-        material.metalness.contents = 0.0
-        material.roughness.contents = 0.80
-        material.locksAmbientWithDiffuse = true
-        return material
-    }()
+    private static let leatherMaterial = material(NSColor(srgbRed: 0.29, green: 0.20, blue: 0.15, alpha: 1),
+                                                 roughness: 0.72, metalness: 0.0)
+    private static let brassMaterial = material(NSColor(srgbRed: 0.84, green: 0.67, blue: 0.32, alpha: 1),
+                                               roughness: 0.32, metalness: 0.85)
+    private static let bellIronMaterial = material(NSColor(srgbRed: 0.26, green: 0.23, blue: 0.19, alpha: 1),
+                                                  roughness: 0.48, metalness: 0.7)
 
-    private static let whiteMaterial = material(NSColor(srgbRed: 0.972, green: 0.965, blue: 0.945, alpha: 1))
-    private static let blackMaterial = material(NSColor(srgbRed: 0.106, green: 0.098, blue: 0.114, alpha: 1), roughness: 0.78)
-    private static let hoofMaterial = material(NSColor(srgbRed: 0.204, green: 0.188, blue: 0.208, alpha: 1), roughness: 0.55)
-    private static let pinkMaterial = material(NSColor(srgbRed: 0.957, green: 0.639, blue: 0.667, alpha: 1), roughness: 0.75)
-    private static let nostrilMaterial = material(NSColor(srgbRed: 0.812, green: 0.451, blue: 0.494, alpha: 1), roughness: 0.7)
-    private static let hornMaterial = material(NSColor(srgbRed: 0.937, green: 0.886, blue: 0.749, alpha: 1), roughness: 0.6)
-    private static let eyeWhiteMaterial = material(NSColor(white: 1.0, alpha: 1), roughness: 0.25)
-    private static let pupilMaterial = material(NSColor(srgbRed: 0.055, green: 0.051, blue: 0.063, alpha: 1), roughness: 0.18)
-    private static let glintMaterial = material(NSColor(white: 1.0, alpha: 1), roughness: 0.1)
 }

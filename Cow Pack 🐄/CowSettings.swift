@@ -11,53 +11,112 @@ final class CowSettings {
     /// Called whenever something changes, so the desktop cow can follow along immediately.
     var onChange: (() -> Void)?
 
+    /// Which language she answers in.
+    enum Language: String, CaseIterable {
+        case automatic, english, dutch
+
+        var title: String {
+            switch self {
+            case .automatic: return "As I write"
+            case .english: return "English"
+            case .dutch: return "Nederlands"
+            }
+        }
+
+        /// True or false once a language has been chosen; nil when she should follow the person.
+        var isDutch: Bool? {
+            switch self {
+            case .automatic: return nil
+            case .english: return false
+            case .dutch: return true
+            }
+        }
+    }
+
     private enum Key {
-        static let variant = "cowVariant"
         static let size = "cowSize"
-        static let grass = "grassChoice"
-        static let grazingGrass = "grazingGrass"
-        static let wildGrass = "wildGrass"
+        static let name = "cowName"
         static let mooEnabled = "mooEnabled"
         static let modelTurn = "modelTurn"
         static let modelScale = "modelScale"
+        static let shadow = "shadowEnabled"
+        static let language = "cowLanguage"
+        static let talking = "talkingEnabled"
+        static let model = "cowModel"
+        static let extraVoices = "extraVoices"
+        static let loudMoo = "loudMoo"
     }
 
     private let defaults: UserDefaults
-
-    var variantID: String {
-        didSet { guard variantID != oldValue else { return }; save(variantID, Key.variant); onChange?() }
-    }
 
     var sizeID: String {
         didSet { guard sizeID != oldValue else { return }; save(sizeID, Key.size); onChange?() }
     }
 
-    /// "auto" follows the cow model, "none" grows nothing, otherwise a GrassVariant id.
-    var grassID: String {
-        didSet { guard grassID != oldValue else { return }; save(grassID, Key.grass); onChange?() }
+    /// What she is called; an empty name leaves her without a name plate.
+    var name: String {
+        didSet { guard name != oldValue else { return }; save(name, Key.name); onChange?() }
     }
 
-    var grazingGrass: Bool {
-        didSet { guard grazingGrass != oldValue else { return }; save(grazingGrass, Key.grazingGrass); onChange?() }
-    }
-
-    var wildGrass: Bool {
-        didSet { guard wildGrass != oldValue else { return }; save(wildGrass, Key.wildGrass); onChange?() }
-    }
-
-    /// How far to turn a downloaded model, in degrees, for exports that face the wrong way.
+    /// How far to turn the cow model, in degrees, for exports that face the wrong way.
     var modelTurn: Int {
         didSet { guard modelTurn != oldValue else { return }; save(modelTurn, Key.modelTurn); onChange?() }
     }
 
-    /// An extra size for a downloaded model, on top of the cow's own size.
+    /// An extra size for the cow model, on top of the cow's own size.
     var modelScale: Double {
         didSet { guard modelScale != oldValue else { return }; save(modelScale, Key.modelScale); onChange?() }
     }
 
-    /// Whether the cow may moo at all.
+    /// Whether she may moo at all.
     var mooEnabled: Bool {
         didSet { guard mooEnabled != oldValue else { return }; save(mooEnabled, Key.mooEnabled); onChange?() }
+    }
+
+    /// Which model she is drawn with.
+    var modelID: String {
+        didSet { guard modelID != oldValue else { return }; save(modelID, Key.model); onChange?() }
+    }
+
+    /// Whether she has more than one moo: a deep one and a calf's as well as her own.
+    var extraVoices: Bool {
+        didSet { guard extraVoices != oldValue else { return }; save(extraVoices, Key.extraVoices); onChange?() }
+    }
+
+    /// The very loud, bass-boosted moo. It is startling, so it is off until it is asked for.
+    var loudMoo: Bool {
+        didSet { guard loudMoo != oldValue else { return }; save(loudMoo, Key.loudMoo); onChange?() }
+    }
+
+    /// Whether she may talk at all: her window, her bubbles and her questions.
+    var talkingEnabled: Bool {
+        didSet { guard talkingEnabled != oldValue else { return }; save(talkingEnabled, Key.talking); onChange?() }
+    }
+
+    /// Which language she answers in, whatever she is spoken to in.
+    var language: String {
+        didSet { guard language != oldValue else { return }; save(language, Key.language); onChange?() }
+    }
+
+    /// Whether she casts a soft shadow on the desktop.
+    var shadowEnabled: Bool {
+        didSet { guard shadowEnabled != oldValue else { return }; save(shadowEnabled, Key.shadow); onChange?() }
+    }
+
+    /// Whether she speaks Dutch, by choice or, when left automatic, by the Mac's own language.
+    var speaksDutch: Bool {
+        spokenLanguage.isDutch
+            ?? (Locale.current.language.languageCode?.identifier.hasPrefix("nl") ?? false)
+    }
+
+    /// The look she wears, as chosen on the settings page.
+    var variant: CowVariant {
+        CowVariant.named(modelID) ?? .cow
+    }
+
+    /// The language she speaks, as chosen on the settings page.
+    var spokenLanguage: Language {
+        Language(rawValue: language) ?? .automatic
     }
 
     var sizeScale: CGFloat {
@@ -66,14 +125,17 @@ final class CowSettings {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        variantID = defaults.string(forKey: Key.variant) ?? CowVariant.classic.id
         sizeID = defaults.string(forKey: Key.size) ?? "normal"
-        grassID = defaults.string(forKey: Key.grass) ?? "auto"
-        grazingGrass = defaults.object(forKey: Key.grazingGrass) as? Bool ?? true
-        wildGrass = defaults.object(forKey: Key.wildGrass) as? Bool ?? true
+        name = defaults.string(forKey: Key.name) ?? ""
         mooEnabled = defaults.object(forKey: Key.mooEnabled) as? Bool ?? true
         modelTurn = defaults.object(forKey: Key.modelTurn) as? Int ?? 0
         modelScale = defaults.object(forKey: Key.modelScale) as? Double ?? 1
+        shadowEnabled = defaults.object(forKey: Key.shadow) as? Bool ?? false
+        language = defaults.string(forKey: Key.language) ?? Language.automatic.rawValue
+        talkingEnabled = defaults.object(forKey: Key.talking) as? Bool ?? true
+        extraVoices = defaults.object(forKey: Key.extraVoices) as? Bool ?? true
+        loudMoo = defaults.object(forKey: Key.loudMoo) as? Bool ?? false
+        modelID = defaults.string(forKey: Key.model) ?? CowVariant.cow.id
     }
 
     private func save(_ value: Any, _ key: String) {

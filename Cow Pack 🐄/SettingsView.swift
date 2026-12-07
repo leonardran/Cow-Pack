@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// The settings page: which cow, how big, and what grass grows around it.
+/// The settings page: how big the cow is and what she does on the desktop.
 struct SettingsView: View {
 
     @ObservedObject var settings: SettingsModel
@@ -13,31 +13,27 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("Cow") {
-                Picker("Model", selection: $settings.variantID) {
-                    ForEach(CowVariant.all, id: \.id) { variant in
-                        Text(variant.title).tag(variant.id)
-                    }
-                }
+                TextField("Name", text: $settings.name)
                 Picker("Size", selection: $settings.sizeID) {
                     ForEach(CowSize.all, id: \.id) { size in
                         Text(size.title).tag(size.id)
                     }
                 }
-            }
-
-            Section("Grass") {
-                Picker("Grass", selection: $settings.grassID) {
-                    Text("Match the cow").tag("auto")
-                    Text("None").tag("none")
-                    ForEach(GrassVariant.all, id: \.id) { grass in
-                        Text(grass.title).tag(grass.id)
+                Picker("Model", selection: $settings.modelID) {
+                    ForEach(CowVariant.all, id: \.id) { variant in
+                        Text(variant.title).tag(variant.id)
                     }
                 }
-                Toggle("A tuft under the muzzle while it grazes", isOn: $settings.grazingGrass)
-                Toggle("Wild grass on the desktop now and then", isOn: $settings.wildGrass)
+                Picker("Language", selection: $settings.language) {
+                    ForEach(CowSettings.Language.allCases, id: \.rawValue) { language in
+                        Text(language.title).tag(language.rawValue)
+                    }
+                }
+                Toggle("Shadow under her", isOn: $settings.shadowEnabled)
+                Toggle("Let her talk", isOn: $settings.talkingEnabled)
             }
 
-            Section("Downloaded model") {
+            Section("Model") {
                 Picker("Turn it", selection: $settings.modelTurn) {
                     Text("0°").tag(0)
                     Text("90°").tag(90)
@@ -56,14 +52,19 @@ struct SettingsView: View {
 
             Section("Sound") {
                 Toggle("Moo now and then", isOn: $settings.mooEnabled)
-                Text("Moo: “Mudchute cow 1” by Secretlondon, CC BY-SA 3.0, via Wikimedia Commons.")
+                Toggle("More than one moo", isOn: $settings.extraVoices)
+                Toggle("Loud bass-boosted moo", isOn: $settings.loudMoo)
+                Text("Her moo is made on the Mac, so there is no sound file.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
             Section {
-                Text("The built-in Classic and Minecraft cows step with every leg. The downloaded models are single meshes — their legs cannot be moved without coming away from the body — so they walk as a whole, with the walk rhythm, the lean into turns and the idle poses. Everything but the cow itself is click-through, so grass never gets in the way.")
+                Text("The cow wanders across the desktop on stepping legs, and rests on the desktop when she is not walking. Clicks pass through everything except the cow.")
                     .font(.callout)
+                    .foregroundStyle(.secondary)
+                Text("Cow Pack © Léonard Rancourt")
+                    .font(.caption)
                     .foregroundStyle(.secondary)
             }
         }
@@ -74,38 +75,47 @@ struct SettingsView: View {
 
 /// SwiftUI's view of the saved settings.
 final class SettingsModel: ObservableObject {
-    @Published var variantID: String { didSet { store.variantID = variantID } }
+    @Published var name: String { didSet { store.name = name } }
     @Published var sizeID: String { didSet { store.sizeID = sizeID } }
-    @Published var grassID: String { didSet { store.grassID = grassID } }
-    @Published var grazingGrass: Bool { didSet { store.grazingGrass = grazingGrass } }
-    @Published var wildGrass: Bool { didSet { store.wildGrass = wildGrass } }
     @Published var mooEnabled: Bool { didSet { store.mooEnabled = mooEnabled } }
     @Published var modelTurn: Int { didSet { store.modelTurn = modelTurn } }
     @Published var modelScale: Double { didSet { store.modelScale = modelScale } }
+    @Published var shadowEnabled: Bool { didSet { store.shadowEnabled = shadowEnabled } }
+    @Published var language: String { didSet { store.language = language } }
+    @Published var talkingEnabled: Bool { didSet { store.talkingEnabled = talkingEnabled } }
+    @Published var modelID: String { didSet { store.modelID = modelID } }
+    @Published var extraVoices: Bool { didSet { store.extraVoices = extraVoices } }
+    @Published var loudMoo: Bool { didSet { store.loudMoo = loudMoo } }
 
     private let store: CowSettings
 
     init(store: CowSettings) {
         self.store = store
-        variantID = store.variantID
+        name = store.name
         sizeID = store.sizeID
-        grassID = store.grassID
-        grazingGrass = store.grazingGrass
-        wildGrass = store.wildGrass
         mooEnabled = store.mooEnabled
         modelTurn = store.modelTurn
         modelScale = store.modelScale
+        shadowEnabled = store.shadowEnabled
+        language = store.language
+        talkingEnabled = store.talkingEnabled
+        modelID = store.modelID
+        extraVoices = store.extraVoices
+        loudMoo = store.loudMoo
     }
 
     /// Picks up changes made from the menu bar.
     func refresh() {
-        variantID = store.variantID
+        name = store.name
         sizeID = store.sizeID
-        grassID = store.grassID
-        grazingGrass = store.grazingGrass
-        wildGrass = store.wildGrass
         mooEnabled = store.mooEnabled
         modelTurn = store.modelTurn
         modelScale = store.modelScale
+        shadowEnabled = store.shadowEnabled
+        language = store.language
+        talkingEnabled = store.talkingEnabled
+        modelID = store.modelID
+        extraVoices = store.extraVoices
+        loudMoo = store.loudMoo
     }
 }

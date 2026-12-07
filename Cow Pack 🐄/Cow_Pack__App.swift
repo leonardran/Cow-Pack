@@ -20,22 +20,29 @@ struct CowPackApp {
 }
 
 /// Owns the full-screen transparent panel the cow lives on, the menu bar item and the settings page.
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private var petPanel: PetPanel?
     private var petView: PetSceneView?
     private var statusItem: NSStatusItem?
     private var hideItem: NSMenuItem?
+    private var talkItem: NSMenuItem?
+    private var doingItem: NSMenuItem?
     private var settingsWindow: NSWindow?
     private var settingsModel: SettingsModel?
+    private var talkWindow: NSWindow?
+    private var talkModel: TalkModel?
 
     private let settings = CowSettings()
+    private let talk = CowTalk()
+    private let helper = CowHelper()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         showPetPanel()
         installStatusItem()
         settings.onChange = { [weak self] in self?.applySettings() }
         applySettings()
+        greetAfterAWhile()
     }
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
@@ -68,6 +75,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.orderFrontRegardless()
         petPanel = panel
         petView = view
+        view.onTalk = { [weak self] in self?.openTalk() }
+        view.onWoke = { [weak self] in self?.greet() }
     }
 
     // MARK: - Menu bar
@@ -77,24 +86,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.title = "🐄"
 
         let menu = NSMenu()
+        menu.delegate = self
+        // The items that can be greyed out are managed by hand, so autoenabling cannot undo it.
+        menu.autoenablesItems = false
 
-        let version = NSMenuItem(title: "Cow Pack \(Self.versionText)", action: nil, keyEquivalent: "")
-        version.isEnabled = false
-        menu.addItem(version)
+        // What she is doing, kept up to date every time the menu opens.
+        let doing = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        doing.isEnabled = false
+        menu.addItem(doing)
+        doingItem = doing
+
         menu.addItem(.separator())
+
+        let talkEntry = NSMenuItem(title: "Talk to Her…", action: #selector(openTalk), keyEquivalent: "t")
+        talkEntry.target = self
+        menu.addItem(talkEntry)
+        talkItem = talkEntry
+
+        let hay = NSMenuItem(title: "Drop Hay", action: #selector(dropHay), keyEquivalent: "h")
+        hay.keyEquivalentModifierMask = [.option]
+        hay.target = self
+        hay.image = NSImage(systemSymbolName: "leaf.fill", accessibilityDescription: nil)
+        menu.addItem(hay)
+
+        menu.addItem(.separator())
+
+        let hide = NSMenuItem(title: "Hide Cow", action: #selector(toggleCow), keyEquivalent: "")
+        hide.target = self
+        menu.addItem(hide)
+        hideItem = hide
 
         let settingsEntry = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
         settingsEntry.target = self
         menu.addItem(settingsEntry)
 
-        let hide = NSMenuItem(title: "Remove Cow", action: #selector(toggleCow), keyEquivalent: "")
-        hide.target = self
-        menu.addItem(hide)
-        hideItem = hide
-
         let update = NSMenuItem(title: "Update Cow…", action: #selector(updateCow), keyEquivalent: "")
         update.target = self
         menu.addItem(update)
+
+        menu.addItem(.separator())
+
+        let version = NSMenuItem(title: "Cow Pack \(Self.versionText)", action: nil, keyEquivalent: "")
+        version.isEnabled = false
+        menu.addItem(version)
+
+        let copyright = NSMenuItem(title: "© Léonard Rancourt", action: nil, keyEquivalent: "")
+        copyright.isEnabled = false
+        menu.addItem(copyright)
 
         let quit = NSMenuItem(title: "Quit Cow Pack", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
@@ -113,6 +151,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Settings
 
     private func applySettings() {
+        talk.language = settings.spokenLanguage
+        helper.onReminder = { [weak self] text in
+            guard let self, self.settings.talkingEnabled else { return }
+            let dutch = self.settings.speaksDutch
+            self.petView?.say(dutch ? "Herinnering: \(text)" : "Reminder: \(text)")
+        }
+        talkItem?.isEnabled = settings.talkingEnabled
+        if !settings.talkingEnabled { talkWindow?.close() }
         petView?.apply(settings: settings)
         settingsModel?.refresh()
     }
@@ -140,6 +186,175 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsWindow?.makeKeyAndOrderFront(nil)
     }
 
+    // MARK: - Commands
+
+    /// Does what she was told to, and says a word about it.
+    private func run(_ command: CowCommand) -> String {
+        // Whoever is typing a command is plainly there, so she is not asleep with the Mac.
+        petView?.wakeIfAsleep()
+        switch command {
+        case .moo:
+            guard petView?.mooNow() == true else {
+                return settings.speaksDutch
+                    ? "Ik houd mijn stem even stil. Zeg /loud om weer te loeien."
+                    : "I'm keeping my voice down. Say /loud to moo again."
+            }
+            return "Muuuh!"
+        case .dance:
+            petView?.dance()
+            return "Watch this. Dancing, cow style."
+        case .sleep:
+            petView?.rest(.sleep)
+            return "I'm going to lie down for a bit."
+        case .sit:
+            petView?.rest(.sit)
+            return "Sitting down. My legs needed that."
+        case .stand:
+            petView?.standUp()
+            return "Up on my four feet again."
+        case .hay:
+            petView?.dropHay()
+            return "Hay! Don't mind if I do."
+        case .come:
+            petView?.comeToPointer()
+            return "Coming over."
+        case .hide:
+            petView?.setCowVisible(false)
+            hideItem?.title = "Bring Cow Back"
+            return "I'll be out of the way for a bit."
+        case .show:
+            petView?.setCowVisible(true)
+            hideItem?.title = "Hide Cow"
+            return "Here I am again."
+        case .quiet:
+            settings.mooEnabled = false
+            return "I'll keep it down."
+        case .loud:
+            settings.mooEnabled = true
+            return "Mooing allowed again."
+        case .settings:
+            openSettings()
+            return "Opening my settings."
+        case .help:
+            return CowCommand.helpText
+        case .time:
+            return helper.timeNow(dutch: settings.speaksDutch)
+        case .date:
+            return helper.dateNow(dutch: settings.speaksDutch)
+        case .calc(let sum):
+            guard let value = CowHelper.calculate(sum) else {
+                return settings.speaksDutch
+                    ? "Geef me een som, zoals /calc 12 * (3 + 4)."
+                    : "Give me a sum, like /calc 12 * (3 + 4)."
+            }
+            return CowHelper.describe(value, dutch: settings.speaksDutch)
+        case .note(let text):
+            return helper.addNote(text, dutch: settings.speaksDutch)
+        case .notes:
+            return helper.listNotes(dutch: settings.speaksDutch)
+        case .forget(let number):
+            return helper.removeNote(at: number, dutch: settings.speaksDutch)
+        case .remind(let text):
+            guard let reminder = CowHelper.parseReminder("remind me in " + text) else {
+                return settings.speaksDutch
+                    ? "Zeg erbij hoe lang, zoals /remind 10 min stretch."
+                    : "Tell me how long, like /remind 10 min stretch."
+            }
+            return helper.remind(inMinutes: reminder.minutes, text: reminder.text,
+                                 dutch: settings.speaksDutch)
+        case .reminders:
+            return helper.pendingReminders(dutch: settings.speaksDutch)
+        case .quit:
+            // A moment to read the answer before she goes.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { NSApp.terminate(nil) }
+            return "Bye then. I'll be in the Dock."
+        case .unknown(let name):
+            return "I don't know /\(name). Try /help."
+        }
+    }
+
+    // MARK: - The menu
+
+    /// Keeps the line at the top of the menu saying what she is doing.
+    func menuWillOpen(_ menu: NSMenu) {
+        guard menu === statusItem?.menu else { return }
+
+        let name = settings.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let doing = petView?.doing ?? "out of sight"
+        doingItem?.title = name.isEmpty ? "She is \(doing)" : "\(name) is \(doing)"
+    }
+
+    // MARK: - Good morning
+
+    /// She says good morning when you come back to the Mac, and when the app opens again after a
+    /// while — but not every time it starts.
+    private func greetAfterAWhile() {
+        let last = UserDefaults.standard.object(forKey: Self.greetingDate) as? Date
+        if let last, Date().timeIntervalSince(last) < 2 * 60 * 60 { return }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+            guard let self else { return }
+            self.petView?.wakeUp()
+            self.greet()
+        }
+    }
+
+    private static let greetingDate = "lastGreeting"
+
+    /// A greeting that fits the hour, from her brain when she has one and from her own lines when
+    /// she has not.
+    private func greet() {
+        let now = Date()
+        if let last = UserDefaults.standard.object(forKey: Self.greetingDate) as? Date,
+           now.timeIntervalSince(last) < 30 {
+            return
+        }
+        UserDefaults.standard.set(now, forKey: Self.greetingDate)
+
+        guard settings.talkingEnabled else { return }
+        let hour = Calendar.current.component(.hour, from: now)
+        let dutch = settings.speaksDutch
+        let own = CowChatter.greeting(dutch: dutch, hour: hour, name: settings.name)
+
+        petView?.say(own)
+    }
+
+    // MARK: - Talking to her
+
+    @objc private func openTalk() {
+        guard settings.talkingEnabled else { return }
+        if talkWindow == nil {
+            let model = TalkModel(brain: talk, name: { [weak self] in self?.settings.name ?? "" })
+            model.onSay = { [weak self] text in self?.petView?.say(text) }
+            model.onCommand = { [weak self] command in self?.run(command) ?? "I can't do that just now." }
+            model.onCommandSaid = { [weak self] text in self?.petView?.reply(text) }
+            model.onReminder = { [weak self] minutes, text in
+                guard let self else { return "" }
+                return self.helper.remind(inMinutes: minutes, text: text, dutch: self.settings.speaksDutch)
+            }
+            talkModel = model
+
+            let hosting = NSHostingView(rootView: TalkView(talk: model))
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 440),
+                                  styleMask: [.titled, .closable, .miniaturizable],
+                                  backing: .buffered,
+                                  defer: false)
+            window.title = "Talk to Her"
+            window.contentView = hosting
+            window.isReleasedWhenClosed = false
+            window.center()
+            talkWindow = window
+        }
+
+        NSApp.activate(ignoringOtherApps: true)
+        talkWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Drops a bale of hay for her, from the menu bar.
+    @objc private func dropHay() {
+        petView?.dropHay()
+    }
+
     // MARK: - The cow itself
 
     /// Removes the cow from the desktop, and brings it back again on the next click.
@@ -147,7 +362,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let petView else { return }
         let show = !petView.isCowVisible
         petView.setCowVisible(show)
-        hideItem?.title = show ? "Remove Cow" : "Bring Cow Back"
+        hideItem?.title = show ? "Hide Cow" : "Bring Cow Back"
     }
 
     /// Rebuilds this very copy of the app from its project folder and starts it again, so a new

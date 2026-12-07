@@ -21,36 +21,129 @@ final class PetSceneView: SCNView {
     private let moo = MooEngine()
     private var mooCountdown: Float = Float.random(in: 8...20)
     private var settings: CowSettings?
-    private var appliedVariantID = ""
     private var appliedScale: CGFloat = 0
+    private var appliedModel = CowVariant.cow.id
     private var hoverTick = 0
-    /// The strip of screen along the bottom, where wild grass grows.
-    private var dockArea = (minX: Float(-4), maxX: Float(4), minZ: Float(1), maxZ: Float(2))
+    /// Where the mouse was the last time it was over her, to tell a stroke from a still hand.
+    private var lastStrokePoint: CGPoint?
+    /// Whether she may talk at all, from the settings page.
+    private var talkingEnabled = true
+    /// Counts down to her greeting after waking, so the stretch comes first.
+    private var greetCountdown: Float = -1
+    /// Counts down to the next question she asks you of her own accord.
+    private var askCountdown: Float = Float.random(in: 90...200)
+    /// The notifications that follow the Mac's sleep and its screen lock.
+    private var watchers: [(centre: NotificationCenter, token: NSObjectProtocol)] = []
+    /// The monitor that hears clicks on the desktop, and where the last one landed.
+    private var callWatcher: Any?
+    private var lastDesktopClick: (time: TimeInterval, point: CGPoint)?
+    /// The bale she is going over to eat, and the one being carried with the mouse.
+    private var targetBale: HayBale?
+    private var draggedBale: HayBale?
+    /// Called when she is double-clicked, which is how you talk to her.
+    var onTalk: (() -> Void)?
+    /// Called a moment after she wakes, so she can wish you good morning.
+    var onWoke: (() -> Void)?
 
     init(frame: NSRect, petScene: PetScene) {
         self.petScene = petScene
-        self.wanderer = CowWanderer(cow: petScene.cow, shadow: petScene.shadowNode)
+        self.wanderer = CowWanderer(cow: petScene.cow)
         super.init(frame: frame, options: nil)
 
         scene = petScene.scene
         pointOfView = petScene.cameraNode
         backgroundColor = .clear
         antialiasingMode = .none
-        preferredFramesPerSecond = 60
+        // A desktop pet doesn't need a game's frame rate: 30 frames a second keep the motion
+        // smooth and halve the work of rendering the whole screen every frame.
+        preferredFramesPerSecond = 30
         isPlaying = true
         rendersContinuously = true
         petScene.updateProjection(viewportSize: frame.size)
         startTicking()
+        watchTheDay()
+        watchForCalls()
     }
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
+    /// Follows the Mac's day: when it goes to sleep or the screen locks she lies down with it, and
+    /// when you are back she wakes up and stretches before carrying on.
+    private func watchTheDay() {
+        let workspace = NSWorkspace.shared.notificationCenter
+        let screen = DistributedNotificationCenter.default()
+
+        compose(workspace, [NSWorkspace.willSleepNotification,
+                            NSWorkspace.screensDidSleepNotification]) { $0?.wanderer.sleepWithMac() }
+        compose(workspace, [NSWorkspace.didWakeNotification,
+                            NSWorkspace.screensDidWakeNotification]) { $0?.wanderer.wakeWithMac() }
+        compose(screen, [Notification.Name("com.apple.screenIsLocked")]) { $0?.wanderer.sleepWithMac() }
+        compose(screen, [Notification.Name("com.apple.screenIsUnlocked")]) { $0?.wokeUp() }
+    }
+
+    private func compose(_ centre: NotificationCenter,
+                         _ names: [Notification.Name],
+                         then action: @escaping (PetSceneView?) -> Void) {
+        for name in names {
+            let token = centre.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                action(self)
+            }
+            watchers.append((centre, token))
+        }
+    }
+
+    deinit {
+        for watcher in watchers {
+            watcher.centre.removeObserver(watcher.token)
+        }
+        if let callWatcher {
+            NSEvent.removeMonitor(callWatcher)
+        }
+    }
+
+    /// Clicks anywhere else on the desktop never reach this window, because it lets them through,
+    /// so a global monitor is what hears them: a double-click calls her over, and an option-click
+    /// drops a bale of hay.
+    private func watchForCalls() {
+        callWatcher = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown]) { [weak self] event in
+            DispatchQueue.main.async { self?.desktopWasClicked(event) }
+        }
+    }
+
+    private func desktopWasClicked(_ event: NSEvent) {
+        let point = NSEvent.mouseLocation
+        guard let window, isCowVisible else { return }
+        let inView = convert(window.convertPoint(fromScreen: point), from: nil)
+
+        if event.modifierFlags.contains(.option) {
+            lastDesktopClick = nil
+            if let ground = groundPoint(at: inView) {
+                dropHay(at: (Float(ground.x), Float(ground.z)))
+            }
+            return
+        }
+
+        let now = CACurrentMediaTime()
+        let previous = lastDesktopClick
+        lastDesktopClick = (now, point)
+
+        guard let previous,
+              now - previous.time < NSEvent.doubleClickInterval,
+              (point.x - previous.point.x) * (point.x - previous.point.x)
+                + (point.y - previous.point.y) * (point.y - previous.point.y) < 36,
+              let ground = groundPoint(at: inView)
+        else { return }
+
+        lastDesktopClick = nil
+        wanderer.call(to: (Float(ground.x), Float(ground.z)))
+    }
+
     // MARK: - Simulation
 
     private func startTicking() {
-        let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
             self?.tick()
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -66,10 +159,31 @@ final class PetSceneView: SCNView {
             needsAreaUpdate = !refreshWalkableArea()
         }
         guard isCowVisible else { return }
+        updatePointer()
         wanderer.update(delta: delta)
         updateMoo(delta: delta)
-        updateGrass()
+        updateShadow()
+        updateHay(delta: delta)
+        updateQuestions(delta: delta)
         updateClickThrough()
+        updateFrameRate()
+    }
+
+    /// The mouse on the desktop, so the cow can notice it and turn her head towards it.
+    private func updatePointer() {
+        guard let window else { return }
+        let point = convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
+        guard let ground = groundPoint(at: point) else { return }
+        wanderer.pointer = (Float(ground.x), Float(ground.z))
+    }
+
+    /// Rests the whole scene while the cow stands still and only its idle pose moves, which
+    /// is where most of the battery goes on a full-screen, always-on-top window.
+    private func updateFrameRate() {
+        let rate = (wanderer.isMoving || isDraggingCow) ? 30 : 20
+        if preferredFramesPerSecond != rate {
+            preferredFramesPerSecond = rate
+        }
     }
 
     override func layout() {
@@ -83,49 +197,180 @@ final class PetSceneView: SCNView {
 
     var isCowVisible: Bool { !petScene.cow.root.isHidden }
 
+    /// What she is doing right now, for the menu bar.
+    var doing: String {
+        isCowVisible ? wanderer.doing : "out of sight"
+    }
+
     /// Takes the cow off the desktop, or puts it back, without stopping the app.
     func setCowVisible(_ visible: Bool) {
         petScene.cow.root.isHidden = !visible
-        petScene.shadowNode.isHidden = !visible
+        petScene.shadowNode.isHidden = !(visible && (settings?.shadowEnabled ?? false))
+        // Nothing on the desktop moves while the cow is away, so the screen can stop being redrawn.
+        isPlaying = visible
         if !visible {
             window?.ignoresMouseEvents = true
+        } else {
+            lastTick = CACurrentMediaTime()
         }
     }
 
-    /// Follows the settings: a new look only when the model or size actually changed.
+    /// Puts a bale of hay in front of her, falling onto the desktop.
+    func dropHay() {
+        guard isCowVisible else {
+            setCowVisible(true)
+            dropHay()
+            return
+        }
+        let here = wanderer.position
+        let heading = wanderer.heading
+        dropHay(at: (Float(here.x) + sin(heading) * 1.1, Float(here.z) + cos(heading) * 1.1))
+    }
+
+    /// Puts another bale of hay where you asked for one, and lets it fall to the desktop.
+    func dropHay(at point: (x: Float, z: Float)) {
+        let area = wanderer.area
+        let spot = (min(max(point.x, area.minX), area.maxX),
+                    min(max(point.z, area.minZ), area.maxZ))
+        petScene.hay.drop(at: spot)
+    }
+
+    /// The bales: they fall, she goes for the nearest one lying there, and it shrinks as she eats.
+    private func updateHay(delta: Float) {
+        petScene.hay.update(delta: delta)
+
+        // The bale she has gone over to shrinks as she takes bites out of it.
+        if let bale = targetBale {
+            if bale.isOut, !bale.isHeld {
+                bale.shrink(to: wanderer.eaten)
+            }
+            if !bale.isOut || bale.isHeld {
+                targetBale = nil
+                wanderer.foodGone()
+            }
+        }
+
+        // With nothing in front of her, she makes for the closest bale that has landed.
+        guard targetBale == nil else { return }
+        let here = wanderer.position
+        let nearest = petScene.hay.resting.min { first, second in
+            Self.distance(from: first.node.position, to: here) < Self.distance(from: second.node.position, to: here)
+        }
+        guard let nearest else { return }
+
+        targetBale = nearest
+        wanderer.seeFood(at: (Float(nearest.node.position.x), Float(nearest.node.position.z)),
+                         alreadyEaten: nearest.eaten)
+    }
+
+    private static func distance(from point: SCNVector3, to other: SCNVector3) -> CGFloat {
+        let dx = point.x - other.x
+        let dz = point.z - other.z
+        return (dx * dx + dz * dz).squareRoot()
+    }
+
+    /// You are back: she wakes, stretches, and greets you once the stretch has started.
+    private func wokeUp() {
+        wanderer.wakeWithMac()
+        greetCountdown = 0.7
+    }
+
+    /// Says what a command did, whatever the talking setting is: you asked her to do it.
+    func reply(_ text: String) {
+        wanderer.say(text)
+    }
+
+    /// Wakes her with a stretch, as when the app comes back after a while.
+    func wakeUp() {
+        wanderer.wakeWithMac()
+        wanderer.stretch()
+    }
+
+    /// Wakes her from sleeping with the Mac, because a command was given.
+    func wakeIfAsleep() {
+        wanderer.wakeIfAsleep()
+    }
+
+    /// Now and then, when she has nothing else on, she asks you something herself.
+    private func updateQuestions(delta: Float) {
+        askCountdown -= delta
+        guard askCountdown <= 0 else { return }
+        askCountdown = Float.random(in: 150...340)
+
+        guard talkingEnabled, !wanderer.isEating, !wanderer.isMoving, !wanderer.isTalking,
+              !wanderer.isSleepingWithMac, isCowVisible, !isDraggingCow else { return }
+
+        wanderer.say(CowChatter.question(dutch: settings?.speaksDutch ?? false))
+    }
+
+    /// She moos once, from the menu or a command, and says whether it was heard.
+    @discardableResult
+    func mooNow() -> Bool {
+        moo.moo()
+    }
+
+    /// She dances on the spot for a few seconds.
+    func dance() {
+        wanderer.dance()
+    }
+
+    /// She sits or lies down.
+    func rest(_ what: CowWanderer.Idle) {
+        wanderer.rest(what)
+    }
+
+    /// She gets up again.
+    func standUp() {
+        wanderer.standUp()
+    }
+
+    /// She trots over to wherever the mouse is.
+    func comeToPointer() {
+        if let pointer = wanderer.pointer {
+            wanderer.call(to: pointer)
+        }
+    }
+
+    /// Puts what she is saying in a bubble over her head, and has her stand still to say it.
+    func say(_ text: String) {
+        guard talkingEnabled else { return }
+        wanderer.say(text)
+    }
+
+    /// Follows the settings: a new size only when it actually changed.
     func apply(settings: CowSettings) {
         self.settings = settings
-        if appliedVariantID != settings.variantID || appliedScale != settings.sizeScale {
-            appliedVariantID = settings.variantID
+        if appliedScale != settings.sizeScale || appliedModel != settings.modelID {
             appliedScale = settings.sizeScale
-            rebuild(variantID: settings.variantID, scale: settings.sizeScale)
+            appliedModel = settings.modelID
+            rebuild(scale: settings.sizeScale, variant: settings.variant)
         }
         petScene.cow.setModelNudge(turnDegrees: Double(settings.modelTurn), scale: CGFloat(settings.modelScale))
+        petScene.cow.setName(settings.name)
         moo.isMuted = !settings.mooEnabled
-        petScene.grass.configure(cowID: settings.variantID,
-                                 grassID: settings.grassID,
-                                 grazing: settings.grazingGrass,
-                                 wild: settings.wildGrass)
+        moo.extraVoices = settings.extraVoices
+        moo.loudMoo = settings.loudMoo
+        talkingEnabled = settings.talkingEnabled
+        if !talkingEnabled { wanderer.stopTalking() }
+        petScene.shadowNode.isHidden = !settings.shadowEnabled || !isCowVisible
     }
 
-    /// Switches the cow to another look and size without moving it off its spot.
-    func rebuild(variantID: String, scale: CGFloat) {
+    /// Resizes the cow without moving it off its spot.
+    func rebuild(scale: CGFloat, variant: CowVariant = .cow) {
         let wasVisible = isCowVisible
 
-        var variant = CowVariant.named(variantID) ?? .classic
+        // A model that cannot be read leaves her as the cartoon cow rather than gone.
         var model = CowModel(variant: variant)
         if !model.loaded {
-            variant = .classic
-            model = CowModel(variant: variant)
+            model = CowModel(variant: .cow)
         }
         model.setScale(scale)
         petScene.replaceCow(with: model)
 
-        wanderer = CowWanderer(cow: model, shadow: petScene.shadowNode, adopting: wanderer)
+        wanderer = CowWanderer(cow: model, adopting: wanderer)
         wanderer.figureScale = scale
 
         model.root.isHidden = !wasVisible
-        petScene.shadowNode.isHidden = !wasVisible
     }
 
     /// A moo now and then, while the cow is actually walking.
@@ -138,16 +383,15 @@ final class PetSceneView: SCNView {
         if wanderer.isMoving { moo.moo() }
     }
 
-    /// Grass follows the cow: a tuft at the muzzle while it grazes, wild tufts now and then.
-    private func updateGrass() {
-        guard let settings else { return }
-        let area = wanderer.area
-        petScene.grass.update(cow: wanderer.position,
-                              heading: wanderer.heading,
-                              scale: settings.sizeScale,
-                              grazing: wanderer.idle == .graze,
-                              area: (area.minX, area.maxX, area.minZ, area.maxZ),
-                              dockArea: dockArea)
+    /// Her shadow sits on the desktop under her, shrinks as she is picked up, and follows her size.
+    private func updateShadow() {
+        let node = petScene.shadowNode
+        guard !node.isHidden else { return }
+        let scale = wanderer.figureScale * (1 - 0.22 * CGFloat(wanderer.lift))
+        let here = wanderer.position
+        node.position = SCNVector3(here.x, node.position.y, here.z)
+        node.scale = SCNVector3(scale, scale, 1)
+        node.opacity = CGFloat(1 - 0.45 * wanderer.lift)
     }
 
     // MARK: - Click-through
@@ -169,9 +413,20 @@ final class PetSceneView: SCNView {
 
         let inView = convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
         let overCow = isOverCow(inView)
-        if window.ignoresMouseEvents == overCow {
-            window.ignoresMouseEvents = !overCow
+        let interactive = overCow || bale(at: inView) != nil
+        if window.ignoresMouseEvents == interactive {
+            window.ignoresMouseEvents = !interactive
         }
+
+        // Moving the mouse over her is petting her; a still hand is not.
+        if overCow, let previous = lastStrokePoint {
+            let moved = ((inView.x - previous.x) * (inView.x - previous.x)
+                + (inView.y - previous.y) * (inView.y - previous.y)).squareRoot()
+            if moved > 1.5, let ground = groundPoint(at: inView) {
+                wanderer.stroke(at: (Float(ground.x), Float(ground.z)))
+            }
+        }
+        lastStrokePoint = overCow ? inView : nil
     }
 
     private func isOverCow(_ point: CGPoint) -> Bool {
@@ -186,6 +441,30 @@ final class PetSceneView: SCNView {
             }
             return false
         })
+    }
+
+    /// Which bale of hay is under the pointer, so it can be picked up and moved.
+    private func bale(at point: CGPoint) -> HayBale? {
+        guard bounds.contains(point) else { return nil }
+        let hits = hitTest(point, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue])
+        for hit in hits {
+            if let bale = petScene.hay.bale(with: hit.node) { return bale }
+        }
+        return nil
+    }
+
+    /// Where the pointer meets the desktop, worked out from the camera when the hit test finds
+    /// nothing — a pointer outside the window, say — so a drag never stalls halfway.
+    private func groundPointOrFallback(at point: CGPoint) -> SCNVector3? {
+        if let ground = groundPoint(at: point) { return ground }
+
+        let near = unprojectPoint(SCNVector3(point.x, point.y, 0))
+        let far = unprojectPoint(SCNVector3(point.x, point.y, 1))
+        let direction = SCNVector3(far.x - near.x, far.y - near.y, far.z - near.z)
+        guard abs(direction.y) > 0.0001 else { return nil }
+        let distance = -near.y / direction.y
+        guard distance > 0 else { return nil }
+        return SCNVector3(near.x + direction.x * distance, 0, near.z + direction.z * distance)
     }
 
     private func groundPoint(at point: CGPoint) -> SCNVector3? {
@@ -242,7 +521,7 @@ final class PetSceneView: SCNView {
 
         let horizontalInset: CGFloat = 175
         let topInset: CGFloat = 210
-        let bottomInset: CGFloat = 150
+        let bottomInset: CGFloat = 90
         let corners = [
             CGPoint(x: horizontalInset, y: bottomInset),
             CGPoint(x: bounds.width - horizontalInset, y: bottomInset),
@@ -260,26 +539,7 @@ final class PetSceneView: SCNView {
 
         wanderer.area = CowWanderer.Area(minX: Float(minX), maxX: Float(maxX),
                                         minZ: Float(minZ), maxZ: Float(maxZ))
-        measureDockStrip()
         return true
-    }
-
-    /// The band of ground that shows along the bottom of the screen, where the Dock sits.
-    private func measureDockStrip() {
-        let corners = [
-            CGPoint(x: bounds.width * 0.1, y: 12),
-            CGPoint(x: bounds.width * 0.9, y: 12),
-            CGPoint(x: bounds.width * 0.1, y: 110),
-            CGPoint(x: bounds.width * 0.9, y: 110)
-        ]
-        let projected = corners.compactMap { groundPoint(at: $0) }
-        guard projected.count == corners.count else { return }
-
-        let xs = projected.map { $0.x }
-        let zs = projected.map { $0.z }
-        guard let minX = xs.min(), let maxX = xs.max(),
-              let minZ = zs.min(), let maxZ = zs.max() else { return }
-        dockArea = (Float(minX), Float(maxX), Float(minZ), Float(maxZ))
     }
 
     // MARK: - Mouse
@@ -290,6 +550,20 @@ final class PetSceneView: SCNView {
 
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
+
+        // Any bale of hay can be picked up and put down somewhere else.
+        if let bale = bale(at: point), let ground = groundPoint(at: point) {
+            if targetBale === bale {
+                targetBale = nil
+                wanderer.foodGone()
+            }
+            draggedBale = bale
+            bale.pickUp()
+            bale.carry(to: (Float(ground.x), Float(ground.z)))
+            window?.ignoresMouseEvents = false
+            return
+        }
+
         guard isOverCow(point), let ground = groundPoint(at: point) else {
             super.mouseDown(with: event)
             return
@@ -300,19 +574,42 @@ final class PetSceneView: SCNView {
     }
 
     override func mouseDragged(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        guard let ground = groundPointOrFallback(at: point) else { return }
+
+        if let draggedBale {
+            draggedBale.carry(to: (Float(ground.x), Float(ground.z)))
+            return
+        }
+
         guard isDraggingCow else { return }
         wanderer.startFlying()
-        let point = convert(event.locationInWindow, from: nil)
-        guard let ground = groundPoint(at: point) else { return }
         wanderer.drag(to: ground)
     }
 
     override func mouseUp(with event: NSEvent) {
+        if let draggedBale {
+            self.draggedBale = nil
+            let point = convert(event.locationInWindow, from: nil)
+            let ground = groundPoint(at: point)
+                ?? SCNVector3(draggedBale.node.position.x, 0, draggedBale.node.position.z)
+            let area = wanderer.area
+            draggedBale.letGo(at: (min(max(Float(ground.x), area.minX), area.maxX),
+                                      min(max(Float(ground.z), area.minZ), area.maxZ)))
+            return
+        }
+
         guard isDraggingCow else {
             super.mouseUp(with: event)
             return
         }
+        let wasFlying = wanderer.isFlying
         isDraggingCow = false
         wanderer.endDrag()
+        // A click that never turned into a drag pets her, and talks to her when that is allowed.
+        if !wasFlying {
+            wanderer.pet()
+            if talkingEnabled { onTalk?() }
+        }
     }
 }

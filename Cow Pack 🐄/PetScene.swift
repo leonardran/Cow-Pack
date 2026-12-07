@@ -6,8 +6,8 @@
 import AppKit
 import SceneKit
 
-/// The desktop-sized stage: a transparent scene holding the cow, its soft contact shadow,
-/// an invisible ground plane used for hit testing, and a fixed three-quarter camera.
+/// The desktop-sized stage: a transparent scene holding the cow, an invisible ground plane used
+/// for hit testing, and a fixed three-quarter camera.
 ///
 /// The scene is laid out so that 100 points on screen are one scene unit, which keeps the
 /// cow the same size everywhere on the desktop.
@@ -19,12 +19,15 @@ final class PetScene {
     let scene = SCNScene()
     private(set) var cow = CowModel()
     let ground = SCNNode()
+    /// Her shadow on the desktop, shown only when the setting asks for it.
     let shadowNode = SCNNode()
+    /// The bales of hay dropped for her.
+    let hay: HayField
     let cameraNode = SCNNode()
     let camera = SCNCamera()
-    private(set) lazy var grass = GrassPatch(scene: scene)
 
     init() {
+        hay = HayField(in: scene)
         buildEnvironment()
         buildCamera()
         buildLights()
@@ -125,6 +128,7 @@ final class PetScene {
         shadowNode.geometry = plane
         shadowNode.eulerAngles = SCNVector3(-CGFloat.pi / 2, 0, 0)
         shadowNode.position = SCNVector3(0, 0.02, 0)
+        shadowNode.isHidden = true
         scene.rootNode.addChildNode(shadowNode)
     }
 }
