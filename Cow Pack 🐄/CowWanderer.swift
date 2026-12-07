@@ -545,13 +545,13 @@ final class CowWanderer {
             let dx = mother.x - x
             let dz = mother.z - z
             let distance = (dx * dx + dz * dz).squareRoot()
-            let far = distance > followDistance + 0.9
+            let far = distance > followDistance + 0.55
 
             if distance > followDistance {
                 // Catching up on her own legs, faster the further her mother has got away.
                 followingTrot = far
                 let facing = steer(towards: atan2(dx, dz), delta: delta)
-                let hurry: Float = far ? trotSpeed * 0.9 : walkSpeed * 1.15
+                let hurry: Float = far ? trotSpeed * 0.9 : walkSpeed * 1.05
                 goalSpeed = hurry * max(0, facing) * min(1, (distance - followDistance) / 0.5)
                 idle = nil
                 idleRemaining = 0
