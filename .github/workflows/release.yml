@@ -1,0 +1,96 @@
+name: Release
+
+# A tag is the usual way: push v1.0.0 and the app is built, put in a DMG and released.
+# The workflow can also be started by hand from the Actions tab, and it creates the tag.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, without the leading v"
+        required: true
+        default: "1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and release Cow Pack
+    runs-on: macos-15
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Work out the version
+        id: version
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            version="${GITHUB_REF_NAME#v}"
+            tag="${GITHUB_REF_NAME}"
+          else
+            version="${{ inputs.version }}"
+            version="${version#v}"
+            tag="v${version}"
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "Cow Pack ${version}, tag ${tag}"
+
+      - name: Build the app for Apple Silicon and Intel
+        env:
+          COW_ARCHS: "arm64 x86_64"
+          COW_VERSION: ${{ steps.version.outputs.version }}
+          COW_BUILD: ${{ github.run_number }}
+          # A downloaded copy has no project folder to rebuild itself from.
+          COW_PROJECT_PATH: ""
+          COW_OUTPUT_PATH: ${{ runner.temp }}/Cow Pack.app
+        run: ./build-app.sh
+
+      - name: Check the bundle holds both Macs and both models
+        run: |
+          app="$RUNNER_TEMP/Cow Pack.app"
+          lipo -info "$app/Contents/MacOS/CowPack" | grep -q arm64
+          lipo -info "$app/Contents/MacOS/CowPack" | grep -q x86_64
+          test -f "$app/Contents/Resources/models/cow.usdz"
+          test -f "$app/Contents/Resources/models/realistic-cow.usdz"
+          codesign --verify --strict "$app"
+
+      - name: Put it in a DMG, with a way into Applications
+        run: |
+          staging="$RUNNER_TEMP/dmg"
+          mkdir -p "$staging"
+          ditto "$RUNNER_TEMP/Cow Pack.app" "$staging/Cow Pack.app"
+          ln -s /Applications "$staging/Applications"
+          hdiutil create -volname "Cow Pack ${{ steps.version.outputs.version }}" \
+            -srcfolder "$staging" -ov -format UDZO -fs HFS+ "Cow-Pack.dmg"
+          ls -lh Cow-Pack.dmg
+
+      - name: Keep the DMG with the run
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cow-Pack-${{ steps.version.outputs.version }}
+          path: Cow-Pack.dmg
+
+      - name: Release it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" Cow-Pack.dmg --clobber
+            gh release edit "$TAG" --title "Cow Pack $VERSION"
+          elif [ "$REF_TYPE" = "tag" ]; then
+            gh release create "$TAG" Cow-Pack.dmg \
+              --title "Cow Pack $VERSION" \
+              --generate-notes
+          else
+            gh release create "$TAG" Cow-Pack.dmg \
+              --target "$GITHUB_SHA" \
+              --title "Cow Pack $VERSION" \
+              --generate-notes
+          fi

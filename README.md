@@ -1,1 +1,108 @@
-# Cow-Pet
+# Cow Pack 🐄
+
+A cow on your Mac's desktop. She wanders about on her own, lies down, sits, sleeps when the Mac
+does, moos now and then, comes over when you call her, and eats the hay you drop for her.
+Double-click her and she talks back, in English or Dutch, from her own lines — nothing leaves the
+Mac to make her answer.
+
+## Download
+
+[![Download Cow Pack](https://img.shields.io/badge/Download-Cow%20Pack-brightgreen?style=for-the-badge)](https://github.com/leonardran/Cow-Pet/releases/latest/download/Cow-Pack.dmg)
+
+[**Cow-Pack.dmg**](https://github.com/leonardran/Cow-Pet/releases/latest/download/Cow-Pack.dmg) —
+macOS 14 or later, on Apple Silicon and Intel Macs. The link always gives the newest release.
+
+1. Open the DMG and drag **Cow Pack** into **Applications**.
+2. The app is signed ad hoc, not notarized, so macOS asks the first time: right-click (or
+   Control-click) the app in Applications, choose **Open**, and **Open** again. From there on it
+   opens normally. If macOS still holds it back, take the download flag off once with
+   `xattr -dr com.apple.quarantine "/Applications/Cow Pack.app"` and open it again.
+3. She appears on the desktop, with a 🐄 in the menu bar. She has no Dock icon: the menu bar is
+   where she is, and where you quit her.
+
+## What she does
+
+- **Wanders** across the desktop on stepping legs, and rests where she likes: looking around,
+  sitting down, or lying down to sleep.
+- **Sleeps with the Mac**: when the Mac sleeps or the screen locks, she lies down too, and
+  stretches when you are back.
+- **Greets you**: a word that fits the hour when you come back to the Mac, but not every time
+  the app starts.
+- **Moos** now and then, made on the Mac: her own voice, a deeper one, a calf's, and a very loud
+  bass-boosted one if you ask for it.
+- **Eats hay**: drop a bale from the menu, or with `/hay`, and she goes over to it, waits for it
+  to settle, and eats it a mouthful at a time.
+- **Talks**: double-click her, or choose *Talk to Her…* (⌘T), and say something.
+
+## Talking to her
+
+Her window answers from her own lines, in English or Nederlands, with a little memory of what
+you were doing before. Type a slash to see everything she can be told to do:
+
+| Command | What happens |
+| --- | --- |
+| `/moo` | she moos |
+| `/dance` | she dances |
+| `/sit`, `/sleep`, `/stand` | she sits, lies down, or gets up again |
+| `/hay` | a bale is dropped for her |
+| `/come` | she trots over to the mouse |
+| `/quiet`, `/loud` | her mooing off, or on again |
+| `/hide`, `/show` | take her off the desktop, or bring her back |
+| `/settings` | open her settings |
+| `/time`, `/date` | what time or day it is |
+| `/calc 12 * (3 + 4)` | work out a sum |
+| `/note buy milk`, `/notes`, `/forget 2` | write a note, read them, cross one off |
+| `/remind 10 min stretch` | a reminder that comes up in her bubble when it is due |
+| `/help` | the same list |
+
+## Settings
+
+Her name (on a small tag above her), her size, which model she wears — a cartoon cow or a
+realistic one — the language she answers in, and whether she has a shadow or may talk. The
+model section turns the model on the spot and scales it beyond its exported size; the sound
+section has her moo, the extra voices and the loud one. *Settings…* (⌘,) is in her menu bar menu.
+
+## Update
+
+*Update Cow…* rebuilds this copy in its project folder — the folder it was built from is
+written into the app — and starts it again. A copy downloaded from a release has no project
+behind it, so that menu item says it cannot find one; download a new release instead.
+
+## Building from source
+
+With Xcode: open `Cow Pack 🐄.xcodeproj`, choose the **Cow Pack 🐄** scheme and Run. macOS 14
+or later.
+
+The command line tools alone are enough, without Xcode:
+
+```sh
+git clone https://github.com/leonardran/Cow-Pet.git
+cd Cow-Pet
+./build-app.sh
+open "Cow Pack.app"
+```
+
+`./build-app.sh` builds `Cow Pack.app` beside the script and bumps its build number; a running
+copy can rebuild itself from the same script. `COW_OUTPUT_PATH="…"` builds somewhere else, and
+`COW_ARCHS="arm64 x86_64" ./build-app.sh` builds one app for both Macs.
+
+## Releases
+
+The [Release workflow](.github/workflows/release.yml) builds the app for both Macs, puts it in
+`Cow-Pack.dmg` and publishes it on GitHub:
+
+```sh
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+It can also be started by hand from the **Actions** tab, with the version to release, and it
+creates the tag itself. The download link above always points at the newest release.
+
+## Credits
+
+The USDZ models in `Cow Pack 🐄/Resources/models` were downloaded by the project owner from
+Sketchfab; see [CREDITS.md](CREDITS.md) for their licences. Her moo is synthesized on the Mac,
+so the app needs no sound file.
+
+Cow Pack © Léonard Rancourt, under the [MIT license](LICENSE).
