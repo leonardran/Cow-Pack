@@ -106,6 +106,12 @@ alone. The download link above always points at the newest release.
 - [RELEASES.md](RELEASES.md) — every version that has gone out and what changed in it.
 - [BUGS.md](BUGS.md) — every bug that has been found and fixed, with the build it went out in.
 
+## Roadmap
+
+What she could do next — a calf, a bell, a trough, a herd on a big screen, and more besides — is
+in [ROADMAP.md](ROADMAP.md). A ticked box has gone out, with the build it went out in; an idea you
+would like next is best said in an issue.
+
 ## Credits
 
 The USDZ models in `Cow Pack 🐄/Resources/models` were downloaded by the project owner from
