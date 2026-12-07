@@ -264,6 +264,8 @@ final class CowModel {
         /// Where each leg turns: a hip inside her body and a knee halfway down the leg.
         let hips: [SIMD3<Float>]
         let knees: [SIMD3<Float>]
+        /// The top of each hoof: the point the foot turns on so its sole can stay level.
+        let ankles: [SIMD3<Float>]
         /// The two bones of each leg, in the mesh's own space, so a hoof can be placed by folding
         /// them instead of swinging the whole leg rigidly from the hip.
         let thighs: [Float]
@@ -290,6 +292,8 @@ final class CowModel {
         let tailWeights: [Float]
         let earWeights: [Float]
         let earSides: [UInt8]
+        /// How much of each vertex is the hoof itself, whose sole is kept level as she steps.
+        let ankleWeights: [Float]
         var deformed: Bool
         /// The angles the mesh was last deformed for, so a held pose is not rebuilt every frame.
         var lastPose: [Float] = []
@@ -480,15 +484,19 @@ final class CowModel {
         var earSides = [UInt8]()
         var shoulderWeights = [Float]()
         var bellyWeights = [Float]()
+        var ankleWeights = [Float]()
         weights.reserveCapacity(points.count * 4)
         legs.reserveCapacity(points.count)
         tailWeights.reserveCapacity(points.count)
         earWeights.reserveCapacity(points.count)
         earSides.reserveCapacity(points.count)
+        ankleWeights.reserveCapacity(points.count)
 
         for point in points {
             var legWeight: Float = 0
             var legIndex = 0
+            var soleWeight: Float = 0
+            var soleIndex = 0
             for (index, hoof) in hooves.enumerated() {
                 let dx = point.x - hoof.x
                 let dz = point.z - hoof.z
@@ -499,6 +507,21 @@ final class CowModel {
                     legWeight = weight
                     legIndex = index
                 }
+
+                // The sole of a hoof is one piece of horn: every vertex of it moves with that hoof,
+                // out to its rim. Blended like the leg above, the rim stayed behind with her body
+                // and the foot stretched and tipped with every step.
+                let onTheGround = 1 - smoothstep(soleLimit, soleLimit + height * 0.05, point.y)
+                let wholeFoot = 1 - smoothstep(1.10, 1.45, along)
+                let sole = onTheGround * wholeFoot * vertical
+                if sole > soleWeight {
+                    soleWeight = sole
+                    soleIndex = index
+                }
+            }
+            if soleWeight > legWeight {
+                legWeight = soleWeight
+                legIndex = soleIndex
             }
 
             // Her head and the top of her neck turn on her neck, clear of her chest and legs.
@@ -515,6 +538,7 @@ final class CowModel {
             weights.append(leg * (1 - hipPart))
             weights.append(head)
             legs.append(UInt8(legIndex))
+            ankleWeights.append(min(1, max(0, soleWeight)) * (1 - head))
 
             // Her tail is the thin strip of mesh that hangs behind her rump. It is measured along
             // its length, so it curves after her instead of swinging like a stick: nothing at the
@@ -575,6 +599,16 @@ final class CowModel {
             shanks.append(shank)
         }
 
+        // The top of each hoof, where the foot turns so its sole can stay level as she steps.
+        var ankles = [SIMD3<Float>]()
+        for hoof in hooves {
+            let ankle = target.convertPosition(SCNVector3(CGFloat(hoof.x),
+                                                          CGFloat(lowY + height * 0.055),
+                                                          CGFloat(hoof.z)),
+                                               from: model)
+            ankles.append(SIMD3(Float(ankle.x), Float(ankle.y), Float(ankle.z)))
+        }
+
         let neck = target.convertPosition(SCNVector3(0, CGFloat(neckY), CGFloat(neckZ)), from: model)
 
         // Her middle and her belly, in the mesh's own space.
@@ -618,6 +652,7 @@ final class CowModel {
                       normals: restNormals,
                       hips: hips,
                       knees: knees,
+                      ankles: ankles,
                       thighs: thighs,
                       shanks: shanks,
                       neck: SIMD3(Float(neck.x), Float(neck.y), Float(neck.z)),
@@ -636,6 +671,7 @@ final class CowModel {
                       tailWeights: tailWeights,
                       earWeights: earWeights,
                       earSides: earSides,
+                      ankleWeights: ankleWeights,
                       deformed: false)
     }
 
@@ -798,6 +834,25 @@ final class CowModel {
         // How far her body has to sink for each hoof that is on the ground to reach it.
         var sinks = [Float](repeating: 0, count: 4)
 
+        // Where the ankle of a leg ends up when the hip and knee are folded to put its hoof
+        // `back` behind and `up` above the ground, measured from the hip: the hoof's own travel,
+        // and how far the leg has had to stretch to keep it on the ground.
+        var ankleLengths = [Float](repeating: 0, count: 4)
+        for index in 0..<4 {
+            ankleLengths[index] = simd_length(rig.ankles[index] - rig.knees[index])
+        }
+        func ankle(back: Float, up: Float, _ index: Int) -> (z: Float, y: Float) {
+            let thigh = rig.thighs[index]
+            let total = thigh + rig.shanks[index]
+            let angles = Self.legAngles(back: back * total, lift: up * total,
+                                        thigh: thigh, shank: rig.shanks[index])
+            let kneeZ = -sin(angles.hip) * thigh
+            let kneeY = -cos(angles.hip) * thigh
+            let shankAngle = angles.hip + angles.knee
+            return (kneeZ - sin(shankAngle) * ankleLengths[index],
+                    kneeY - cos(shankAngle) * ankleLengths[index])
+        }
+
         for index in 0..<4 {
             let thigh = rig.thighs[index]
             let shank = rig.shanks[index]
@@ -805,9 +860,15 @@ final class CowModel {
             let (back, up) = Self.hoof(phase: stride + phases[index], reach: reach, lift: lift, duty: duty)
             let angles = Self.legAngles(back: back * total, lift: up * total, thigh: thigh, shank: shank)
 
-            // A planted hoof at full reach needs her body lower by the drop of a tilted leg.
-            let cosine = max(0, 1 - back * back).squareRoot()
-            sinks[index] = up < 0.0005 ? total * (1 - cosine) : 0
+            // A planted hoof whose leg is stretched out to the side sits higher than it does at
+            // rest, so her body has to sink by exactly that much for the hoof to stay on the
+            // ground. The leg's own chain says how much, rather than a guess from the angle.
+            if up < 0.0005 {
+                let rest = -(thigh + ankleLengths[index])
+                sinks[index] = max(0, ankle(back: back, up: 0, index).y - rest)
+            } else {
+                sinks[index] = 0
+            }
 
             // Carried, her legs hang loose and swing about a little, each on its own timing.
             let step = Float(index)
@@ -827,14 +888,19 @@ final class CowModel {
         // Her stride and the sink of her body are measured in her mesh's own space, so they are
         // converted to the units of the desktop before the wanderer uses them.
         let unit = Self.worldScale(of: rig.target, to: root)
-        var average: Float = 0
-        for index in 0..<4 { average += rig.thighs[index] + rig.shanks[index] }
-        average /= 4
-        // A straight leg cannot reach past its own length, so a hoof at the end of its step lands
-        // a little short of the lean it was asked for: the stride is measured with that in mind.
-        let lean = sin(Self.stepReach * max(0.4, strideReach))
-        let sweep = lean / (1 + lean * lean).squareRoot()
-        worldStride = max(0.3, 2 * average * sweep * unit / duty)
+        // How far a hoof really travels backwards while it is planted, taken from the leg itself:
+        // a straight leg cannot reach past its own length, so a hoof at the end of its step lands
+        // short of the lean it was asked for. The wanderer measures her stride with this, so her
+        // hooves stay on the ground they step on instead of skating over it. It is worked out for
+        // the full swing she walks with, whatever part of a step she happens to be in.
+        let plantedReach = sin(min(1.2, Self.stepReach * max(0.4, strideReach)))
+        var sweep: Float = 0
+        for index in 0..<4 {
+            sweep += abs(ankle(back: plantedReach, up: 0, index).z
+                         - ankle(back: -plantedReach, up: 0, index).z)
+        }
+        sweep /= 4
+        worldStride = max(0.3, sweep * unit / duty)
 
         let deepest = sinks.max() ?? 0
         let front = (sinks[0] + sinks[1]) / 2
@@ -888,6 +954,16 @@ final class CowModel {
             kneePivots[index] = rig.hips[index] + hipRotations[index].act(rig.knees[index] - rig.hips[index])
         }
 
+        // The ankle of each leg, at the top of its hoof. Walking, the hoof is carried by the ankle
+        // but kept level, so the sole lies on the ground it stands on instead of tipping with the
+        // shank. A leg she folds under herself — sitting or lying down — follows the leg itself.
+        let levelShare = walks
+        var anklePivots = [SIMD3<Float>](repeating: .zero, count: 4)
+        for index in 0..<4 {
+            let spin = hipRotations[index] * kneeRotations[index]
+            anklePivots[index] = kneePivots[index] + spin.act(rig.ankles[index] - rig.knees[index])
+        }
+
         let headSpin = simd_quatf(angle: headYaw, axis: rig.upAxis)
             * simd_quatf(angle: headPitch, axis: rig.axis)
 
@@ -917,7 +993,10 @@ final class CowModel {
             }
             if kneeWeight > 0.0001 {
                 let spin = hipRotations[leg] * kneeRotations[leg]
-                moved += (kneePivots[leg] + spin.act(vertex - rig.knees[leg])) * kneeWeight
+                let folded = kneePivots[leg] + spin.act(vertex - rig.knees[leg])
+                let level = anklePivots[leg] + (vertex - rig.ankles[leg])
+                let foot = rig.ankleWeights[index] * levelShare
+                moved += (folded * (1 - foot) + level * foot) * kneeWeight
             }
             if headWeight > 0.0001 {
                 let relative = vertex - rig.neck
@@ -967,7 +1046,11 @@ final class CowModel {
 
                 var normal = rest * body
                 if hipWeight > 0.0001 { normal += hipRotations[leg].act(rest) * hipWeight }
-                if kneeWeight > 0.0001 { normal += (hipRotations[leg] * kneeRotations[leg]).act(rest) * kneeWeight }
+                if kneeWeight > 0.0001 {
+                    let spun = (hipRotations[leg] * kneeRotations[leg]).act(rest)
+                    let foot = rig.ankleWeights[index] * levelShare
+                    normal += (spun * (1 - foot) + rest * foot) * kneeWeight
+                }
                 if headWeight > 0.0001 { normal += headSpin.act(rest) * headWeight }
                 let bend = rig.tailWeights[index]
                 if bend > 0.0001 {

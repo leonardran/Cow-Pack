@@ -8,7 +8,18 @@ The build number in the menu bar — *Cow Pack 1.0 (build 46)* — tells you whi
 
 ## Not yet in a release
 
-_Nothing waiting._
+- **Feet that stretched as she walked.** The rim of a hoof was weighted to her body while the
+  middle of it followed the leg, so every step pulled the sole out of shape — on the front feet it
+  grew to nearly twice its width and back again. A hoof is now one piece of horn: the whole sole
+  moves with its leg, out to the rim, and only the leg above it blends into her body.
+- **Soles that tipped.** The hoof turned with the shank as the leg folded, so a planted foot stood
+  on its toe at the ends of its step — up to nineteen degrees off the ground. Her hooves are
+  carried by an ankle now and kept level while she walks, and follow the leg again when she folds
+  them under herself to sit or lie down.
+- **Feet that skated.** Her stride was measured with a guess at how far a hoof really travels,
+  which came out about a sixth too long: she covered more ground than her feet stepped over, so
+  they slid forward under her. The stride is now measured from the leg's own bones, and a planted
+  hoof sweeps back exactly the ground she covers.
 
 ## Build 42 — the sit, the feet and the commands
 
