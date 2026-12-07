@@ -55,6 +55,19 @@ enum CowCommand {
         var id: String { command }
         let command: String
         let summary: String
+        /// The same, in Dutch.
+        let dutchSummary: String
+
+        init(command: String, summary: String, dutch: String) {
+            self.command = command
+            self.summary = summary
+            self.dutchSummary = dutch
+        }
+    }
+
+    /// What an entry does, in the language asked for.
+    static func summary(of entry: Entry, dutch: Bool) -> String {
+        dutch ? entry.dutchSummary : entry.summary
     }
 
     /// The entries that match what has been typed so far, in the order they are listed. The first
@@ -71,31 +84,33 @@ enum CowCommand {
 
     /// Everything she can be told to do, which is also what typing a slash shows you.
     static let entries: [Entry] = [
-        Entry(command: "/moo", summary: "she moos"),
-        Entry(command: "/dance", summary: "she dances"),
-        Entry(command: "/sit", summary: "she sits down"),
-        Entry(command: "/sleep", summary: "she lies down to sleep"),
-        Entry(command: "/stand", summary: "she gets up again"),
-        Entry(command: "/hay", summary: "drop a bale for her"),
-        Entry(command: "/come", summary: "she trots over to the mouse"),
-        Entry(command: "/quiet", summary: "her mooing off"),
-        Entry(command: "/loud", summary: "her mooing on again"),
-        Entry(command: "/hide", summary: "take her off the desktop"),
-        Entry(command: "/show", summary: "bring her back"),
-        Entry(command: "/settings", summary: "open her settings"),
-        Entry(command: "/time", summary: "what time it is"),
-        Entry(command: "/date", summary: "what day it is"),
-        Entry(command: "/calc 12 * (3 + 4)", summary: "work out a sum"),
-        Entry(command: "/note buy milk", summary: "write something down"),
-        Entry(command: "/notes", summary: "read your notes"),
-        Entry(command: "/forget 2", summary: "cross off note 2"),
-        Entry(command: "/remind 10 min stretch", summary: "a reminder in her bubble"),
-        Entry(command: "/reminders", summary: "what she is still waiting on"),
-        Entry(command: "/quit", summary: "quit Cow Pack")
+        Entry(command: "/moo", summary: "she moos", dutch: "ze loeit"),
+        Entry(command: "/dance", summary: "she dances", dutch: "ze danst"),
+        Entry(command: "/sit", summary: "she sits down", dutch: "ze gaat zitten"),
+        Entry(command: "/sleep", summary: "she lies down to sleep", dutch: "ze gaat liggen slapen"),
+        Entry(command: "/stand", summary: "she gets up again", dutch: "ze staat weer op"),
+        Entry(command: "/hay", summary: "drop a bale for her", dutch: "leg een baal hooi voor haar neer"),
+        Entry(command: "/come", summary: "she trots over to the mouse", dutch: "ze draaft naar de muis"),
+        Entry(command: "/quiet", summary: "her mooing off", dutch: "haar geloei uit"),
+        Entry(command: "/loud", summary: "her mooing on again", dutch: "haar geloei weer aan"),
+        Entry(command: "/hide", summary: "take her off the desktop", dutch: "haal haar van je bureaublad"),
+        Entry(command: "/show", summary: "bring her back", dutch: "haal haar terug"),
+        Entry(command: "/settings", summary: "open her settings", dutch: "open haar instellingen"),
+        Entry(command: "/time", summary: "what time it is", dutch: "hoe laat het is"),
+        Entry(command: "/date", summary: "what day it is", dutch: "welke dag het is"),
+        Entry(command: "/calc 12 * (3 + 4)", summary: "work out a sum", dutch: "reken een som uit"),
+        Entry(command: "/note buy milk", summary: "write something down", dutch: "schrijf iets op"),
+        Entry(command: "/notes", summary: "read your notes", dutch: "lees je notities"),
+        Entry(command: "/forget 2", summary: "cross off note 2", dutch: "streep notitie 2 door"),
+        Entry(command: "/remind 10 min stretch", summary: "a reminder in her bubble",
+              dutch: "een herinnering in haar belletje"),
+        Entry(command: "/reminders", summary: "what she is still waiting on",
+              dutch: "waar ze nog op wacht"),
+        Entry(command: "/quit", summary: "quit Cow Pack", dutch: "stop Cow Pack")
     ]
 
     /// The whole list, for /help.
-    static var helpText: String {
-        entries.map { "\($0.command) — \($0.summary)" }.joined(separator: "\n")
+    static func helpText(dutch: Bool) -> String {
+        entries.map { "\($0.command) — \(summary(of: $0, dutch: dutch))" }.joined(separator: "\n")
     }
 }

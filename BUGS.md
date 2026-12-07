@@ -21,6 +21,14 @@ The build number in the menu bar — *Cow Pack 1.0 (build 46)* — tells you whi
   they slid forward under her. The stride is now measured from the leg's own bones, and a planted
   hoof sweeps back exactly the ground she covers.
 
+## Build 50 — the whole interface in her language
+
+- **The settings page and the chat window only spoke English**, whatever language she answered in.
+  Now the language you choose for her is the language of the whole interface: the settings cards,
+  their labels and their pickers, the chat window's title, its field and its Send button, the
+  command list and what she says while you type, and the menu bar's own items and the line saying
+  what she is doing. Only "As I write" leaves it to the Mac's own language, as before.
+
 ## Build 42 — the sit, the feet and the commands
 
 - **Sitting like a dog.** `/sit` folded all four of her legs, which looked like a cow lying down.

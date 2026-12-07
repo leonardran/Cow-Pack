@@ -1,0 +1,215 @@
+//
+//  CowStrings.swift
+//  Cow Pack 🐄
+//
+
+import Foundation
+
+/// Every word of her windows and her menu, in the languages she speaks. Her own lines are in
+/// CowChatter; this is only the interface around them, so the settings page and the chat window read
+/// in the language you have chosen for her.
+enum CowStrings {
+
+    /// One piece of interface text.
+    enum Key {
+        // The settings window.
+        case settingsWindowTitle, settingsSubtitle, yourCow
+        case cardAbout, nameLabel, namePlaceholder, sizeLabel, lookLabel, languageLabel
+        case cardFarm, shadowLabel, calfLabel, talkLabel, voiceLabel
+        case cardLooks, turnLabel, facingFront, quarterTurn, turnedRound, threeQuarters
+        case herSizeLabel, half, smaller, asExported, bigger, twice, triple
+        case cardMoo, mooNowAndThen, differentMoo, loudMoo, mooNote
+        case cardNote, aboutHer, copyright
+
+        // The chat window.
+        case chatWindowTitle, chatHeader, chatPlaceholder, send
+        case thinkingNone, thinkingExact, thinkingPartial
+
+        // The menu bar.
+        case menuTalk, menuHay, menuHide, menuShow, menuSettings, menuUpdate, menuQuit
+        case doingPrefix, doingWithName
+    }
+
+    /// The text of one key, in the language asked for.
+    static func text(_ key: Key, dutch: Bool) -> String {
+        dutch ? nl(key) : en(key)
+    }
+
+    /// The language a setting asks for, following the Mac when it is left automatic.
+    static func isDutch(_ language: CowSettings.Language) -> Bool {
+        language.isDutch ?? (Locale.current.language.languageCode?.identifier.hasPrefix("nl") ?? false)
+    }
+
+    // MARK: - The look she wears and the sizes, in both languages
+
+    static func sizeTitle(_ size: CowSize, dutch: Bool) -> String {
+        guard dutch else { return size.title }
+        switch size.id {
+        case "tiny": return "Klein"
+        case "small": return "Kleiner"
+        case "normal": return "Normaal"
+        case "large": return "Groot"
+        case "huge": return "Enorm"
+        default: return size.title
+        }
+    }
+
+    static func lookTitle(_ variant: CowVariant, dutch: Bool) -> String {
+        guard dutch else { return variant.title }
+        switch variant.id {
+        case "cow": return "Tekenfilmkoe"
+        case "realistic": return "Echte koe"
+        default: return variant.title
+        }
+    }
+
+    static func languageTitle(_ language: CowSettings.Language, dutch: Bool) -> String {
+        guard dutch else { return language.title }
+        switch language {
+        case .automatic: return "Zoals ik schrijf"
+        case .english: return "Engels"
+        case .dutch: return "Nederlands"
+        }
+    }
+
+    /// What she is doing, said in the menu bar's line at the top.
+    static func doing(_ phrase: String, dutch: Bool) -> String {
+        guard dutch else { return phrase }
+        switch phrase {
+        case "asleep with the Mac": return "in slaap met de Mac"
+        case "being carried": return "opgetild"
+        case "eating hay": return "hooi aan het eten"
+        case "saying something": return "iets aan het zeggen"
+        case "being petted": return "aan het genieten van een aai"
+        case "walking about": return "aan het wandelen"
+        case "looking around": return "om zich heen aan het kijken"
+        case "sitting down": return "aan het zitten"
+        case "napping": return "aan het dutten"
+        case "standing here": return "aan het staan"
+        case "out of sight": return "uit het zicht"
+        default: return phrase
+        }
+    }
+
+    // MARK: - The words
+
+    private static func en(_ key: Key) -> String {
+        switch key {
+        case .settingsWindowTitle: return "Cow Pack Settings"
+        case .settingsSubtitle: return "Settings on the farm"
+        case .yourCow: return "Your cow"
+        case .cardAbout: return "About her"
+        case .nameLabel: return "Name"
+        case .namePlaceholder: return "Give her a name"
+        case .sizeLabel: return "Size"
+        case .lookLabel: return "Look"
+        case .languageLabel: return "Language"
+        case .cardFarm: return "Around the farm"
+        case .shadowLabel: return "A shadow under her"
+        case .calfLabel: return "A calf follows her about"
+        case .talkLabel: return "She may talk to you"
+        case .voiceLabel: return "She says her lines out loud"
+        case .cardLooks: return "How she looks"
+        case .turnLabel: return "Turn her"
+        case .facingFront: return "Facing front"
+        case .quarterTurn: return "A quarter turn"
+        case .turnedRound: return "Turned round"
+        case .threeQuarters: return "Three quarters"
+        case .herSizeLabel: return "Her size"
+        case .half: return "Half"
+        case .smaller: return "Smaller"
+        case .asExported: return "As exported"
+        case .bigger: return "Bigger"
+        case .twice: return "Twice"
+        case .triple: return "Triple"
+        case .cardMoo: return "Her moo"
+        case .mooNowAndThen: return "Moo now and then"
+        case .differentMoo: return "Sometimes a different moo"
+        case .loudMoo: return "A loud, deep moo"
+        case .mooNote: return "Her moo is made on the Mac, so there is no sound file to go missing."
+        case .cardNote: return "A little about her"
+        case .aboutHer:
+            return "She wanders across the desktop on her own legs, and rests where she likes. "
+                + "Clicks pass straight through everything except her."
+        case .copyright: return "Cow Pack © Léonard Rancourt"
+
+        case .chatWindowTitle: return "Talk to Her"
+        case .chatHeader: return "Chat with her"
+        case .chatPlaceholder: return "Say something to her, or type /help…"
+        case .send: return "Send"
+        case .thinkingNone: return "Not a command I know yet — keep typing, or /help"
+        case .thinkingExact: return "Got it — press Return to %@"
+        case .thinkingPartial: return "Thinking… %@ is the one"
+
+        case .menuTalk: return "Talk to Her…"
+        case .menuHay: return "Drop Hay"
+        case .menuHide: return "Hide Cow"
+        case .menuShow: return "Bring Cow Back"
+        case .menuSettings: return "Settings…"
+        case .menuUpdate: return "Update Cow…"
+        case .menuQuit: return "Quit Cow Pack"
+        case .doingPrefix: return "She is %@"
+        case .doingWithName: return "%@ is %@"
+        }
+    }
+
+    private static func nl(_ key: Key) -> String {
+        switch key {
+        case .settingsWindowTitle: return "Cow Pack-instellingen"
+        case .settingsSubtitle: return "Instellingen op de boerderij"
+        case .yourCow: return "Jouw koe"
+        case .cardAbout: return "Over haar"
+        case .nameLabel: return "Naam"
+        case .namePlaceholder: return "Geef haar een naam"
+        case .sizeLabel: return "Grootte"
+        case .lookLabel: return "Uiterlijk"
+        case .languageLabel: return "Taal"
+        case .cardFarm: return "Op de boerderij"
+        case .shadowLabel: return "Een schaduw onder haar"
+        case .calfLabel: return "Er loopt een kalfje achter haar aan"
+        case .talkLabel: return "Ze mag tegen je praten"
+        case .voiceLabel: return "Ze zegt haar zinnen hardop"
+        case .cardLooks: return "Hoe ze eruitziet"
+        case .turnLabel: return "Draai haar"
+        case .facingFront: return "Recht naar voren"
+        case .quarterTurn: return "Een kwartslag"
+        case .turnedRound: return "Omgedraaid"
+        case .threeQuarters: return "Driekwart"
+        case .herSizeLabel: return "Haar grootte"
+        case .half: return "Half"
+        case .smaller: return "Kleiner"
+        case .asExported: return "Zoals geëxporteerd"
+        case .bigger: return "Groter"
+        case .twice: return "Twee keer"
+        case .triple: return "Drie keer"
+        case .cardMoo: return "Haar geloei"
+        case .mooNowAndThen: return "Af en toe loeien"
+        case .differentMoo: return "Soms een ander geloei"
+        case .loudMoo: return "Een luid, diep geloei"
+        case .mooNote: return "Haar geloei wordt op de Mac gemaakt, dus er is geen geluidsbestand dat kwijt kan raken."
+        case .cardNote: return "Een beetje over haar"
+        case .aboutHer:
+            return "Ze wandelt op haar eigen poten over je bureaublad, en rust waar ze wil. "
+                + "Klikken gaan overal doorheen, behalve op haar."
+        case .copyright: return "Cow Pack © Léonard Rancourt"
+
+        case .chatWindowTitle: return "Praat met haar"
+        case .chatHeader: return "Praat met haar"
+        case .chatPlaceholder: return "Zeg iets tegen haar, of typ /help…"
+        case .send: return "Stuur"
+        case .thinkingNone: return "Die opdracht ken ik nog niet — typ verder, of /help"
+        case .thinkingExact: return "Begrepen — druk op Return om %@"
+        case .thinkingPartial: return "Even denken… %@ is de juiste"
+
+        case .menuTalk: return "Praat met haar…"
+        case .menuHay: return "Hooi neerleggen"
+        case .menuHide: return "Verstop de koe"
+        case .menuShow: return "Haal de koe terug"
+        case .menuSettings: return "Instellingen…"
+        case .menuUpdate: return "Koe bijwerken…"
+        case .menuQuit: return "Stop Cow Pack"
+        case .doingPrefix: return "Ze is %@"
+        case .doingWithName: return "%@ is %@"
+        }
+    }
+}

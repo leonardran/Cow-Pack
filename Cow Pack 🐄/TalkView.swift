@@ -17,7 +17,7 @@ struct TalkView: View {
             HStack(spacing: 8) {
                 Text("🐄")
                     .font(.system(size: 20))
-                Text("Chat with her")
+                Text(talk.word(.chatHeader))
                     .font(.system(.headline, design: .rounded).weight(.bold))
                     .foregroundStyle(.white)
                 Spacer()
@@ -66,7 +66,7 @@ struct TalkView: View {
                                     .font(.system(.callout, design: .monospaced).weight(.semibold))
                                     .foregroundStyle(isFirst ? Color.white : Farm.barn)
                                     .frame(width: 84, alignment: .leading)
-                                Text(entry.summary)
+                                Text(CowCommand.summary(of: entry, dutch: talk.isDutch))
                                     .font(.system(.callout, design: .rounded))
                                     .foregroundStyle(isFirst ? Color.white.opacity(0.9) : Farm.wood)
                             }
@@ -87,14 +87,14 @@ struct TalkView: View {
 
             // The feed trough: where you type to her.
             HStack(spacing: 8) {
-                TextField("Say something to her, or type /help…", text: $talk.draft)
+                TextField(talk.word(.chatPlaceholder), text: $talk.draft)
                     .textFieldStyle(.roundedBorder)
                     .focused($typing)
                     .onSubmit { talk.send() }
                 Button {
                     talk.send()
                 } label: {
-                    Text("Send")
+                    Text(talk.word(.send))
                         .font(.system(.body, design: .rounded).weight(.semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
@@ -140,6 +140,9 @@ final class TalkModel: ObservableObject {
 
     @Published var draft = ""
     @Published private(set) var lines: [CowTalk.Line] = []
+    /// Bumped when something outside the conversation changes how the window should read, such as
+    /// her language, so the window is redrawn.
+    @Published private(set) var revision = 0
 
     /// Where her words are put: a bubble over her head on the desktop.
     var onSay: ((String) -> Void)?
@@ -152,11 +155,29 @@ final class TalkModel: ObservableObject {
 
     private let brain: CowTalk
     private let name: () -> String
+    private let dutchSpoken: () -> Bool
 
-    init(brain: CowTalk, name: @escaping () -> String) {
+    init(brain: CowTalk, name: @escaping () -> String, dutch: @escaping () -> Bool = { false }) {
         self.brain = brain
         self.name = name
-        lines = [CowTalk.Line(fromHer: true, text: "Moo. Say something and I'll answer.")]
+        self.dutchSpoken = dutch
+        lines = [CowTalk.Line(fromHer: true,
+                              text: dutch()
+                                  ? "Moe. Zeg iets en ik antwoord."
+                                  : "Moo. Say something and I'll answer.")]
+    }
+
+    /// Redraws the window for a change made outside it.
+    func refresh() {
+        revision += 1
+    }
+
+    /// True when her window should be written in Dutch.
+    var isDutch: Bool { dutchSpoken() }
+
+    /// The window's own words, in the language chosen for her.
+    func word(_ key: CowStrings.Key) -> String {
+        CowStrings.text(key, dutch: dutchSpoken())
     }
 
     /// True while a slash is being typed, when every command is listed for you.
@@ -173,12 +194,14 @@ final class TalkModel: ObservableObject {
     var thinkingLine: String {
         let typed = draft.trimmingCharacters(in: .whitespaces)
         guard let first = matchingCommands.first else {
-            return "Not a command I know yet — keep typing, or /help"
+            return word(.thinkingNone)
         }
-        if typed == first.command.components(separatedBy: " ").first {
-            return "Got it — press Return to \(first.summary)"
+        let name = first.command.components(separatedBy: " ").first ?? ""
+        let summary = CowCommand.summary(of: first, dutch: dutchSpoken())
+        if typed == name {
+            return String(format: word(.thinkingExact), summary)
         }
-        return "Thinking… \(first.command.components(separatedBy: " ").first ?? "") is the one"
+        return String(format: word(.thinkingPartial), name)
     }
 
     var canSend: Bool {

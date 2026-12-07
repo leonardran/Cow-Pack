@@ -51,43 +51,53 @@ struct FarmRow<Control: View>: View {
 }
 
 /// The settings page: how big she is, what she wears, how she talks and sounds, in a farm look.
+/// Every word follows the language chosen for her, so the page reads in that language too.
 struct SettingsView: View {
 
     @ObservedObject var settings: SettingsModel
+
+    /// True when the page should be written in Dutch.
+    private var dutch: Bool {
+        CowStrings.isDutch(CowSettings.Language(rawValue: settings.language) ?? .automatic)
+    }
+
+    private func word(_ key: CowStrings.Key) -> String {
+        CowStrings.text(key, dutch: dutch)
+    }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
                 header
 
-                FarmCard(title: "About her") {
-                    FarmRow(label: "Name") {
-                        TextField("Give her a name", text: $settings.name)
+                FarmCard(title: word(.cardAbout)) {
+                    FarmRow(label: word(.nameLabel)) {
+                        TextField(word(.namePlaceholder), text: $settings.name)
                             .textFieldStyle(.roundedBorder)
                             .frame(maxWidth: 200)
                     }
-                    FarmRow(label: "Size") {
+                    FarmRow(label: word(.sizeLabel)) {
                         Picker("", selection: $settings.sizeID) {
                             ForEach(CowSize.all, id: \.id) { size in
-                                Text(size.title).tag(size.id)
+                                Text(CowStrings.sizeTitle(size, dutch: dutch)).tag(size.id)
                             }
                         }
                         .labelsHidden()
                         .frame(maxWidth: 200)
                     }
-                    FarmRow(label: "Look") {
+                    FarmRow(label: word(.lookLabel)) {
                         Picker("", selection: $settings.modelID) {
                             ForEach(CowVariant.all, id: \.id) { variant in
-                                Text(variant.title).tag(variant.id)
+                                Text(CowStrings.lookTitle(variant, dutch: dutch)).tag(variant.id)
                             }
                         }
                         .labelsHidden()
                         .frame(maxWidth: 200)
                     }
-                    FarmRow(label: "Language") {
+                    FarmRow(label: word(.languageLabel)) {
                         Picker("", selection: $settings.language) {
                             ForEach(CowSettings.Language.allCases, id: \.rawValue) { language in
-                                Text(language.title).tag(language.rawValue)
+                                Text(CowStrings.languageTitle(language, dutch: dutch)).tag(language.rawValue)
                             }
                         }
                         .labelsHidden()
@@ -95,57 +105,59 @@ struct SettingsView: View {
                     }
                 }
 
-                FarmCard(title: "Around the farm") {
-                    Toggle("A shadow under her", isOn: $settings.shadowEnabled)
+                FarmCard(title: word(.cardFarm)) {
+                    Toggle(word(.shadowLabel), isOn: $settings.shadowEnabled)
                         .tint(Farm.grass)
-                    Toggle("A calf follows her about", isOn: $settings.calfEnabled)
+                    Toggle(word(.calfLabel), isOn: $settings.calfEnabled)
                         .tint(Farm.grass)
-                    Toggle("She may talk to you", isOn: $settings.talkingEnabled)
+                    Toggle(word(.talkLabel), isOn: $settings.talkingEnabled)
+                        .tint(Farm.grass)
+                    Toggle(word(.voiceLabel), isOn: $settings.voiceEnabled)
                         .tint(Farm.grass)
                 }
 
-                FarmCard(title: "How she looks") {
-                    FarmRow(label: "Turn her") {
+                FarmCard(title: word(.cardLooks)) {
+                    FarmRow(label: word(.turnLabel)) {
                         Picker("", selection: $settings.modelTurn) {
-                            Text("Facing front").tag(0)
-                            Text("A quarter turn").tag(90)
-                            Text("Turned round").tag(180)
-                            Text("Three quarters").tag(270)
+                            Text(word(.facingFront)).tag(0)
+                            Text(word(.quarterTurn)).tag(90)
+                            Text(word(.turnedRound)).tag(180)
+                            Text(word(.threeQuarters)).tag(270)
                         }
                         .labelsHidden()
                         .frame(maxWidth: 200)
                     }
-                    FarmRow(label: "Her size") {
+                    FarmRow(label: word(.herSizeLabel)) {
                         Picker("", selection: $settings.modelScale) {
-                            Text("Half").tag(0.5)
-                            Text("Smaller").tag(0.75)
-                            Text("As exported").tag(1.0)
-                            Text("Bigger").tag(1.5)
-                            Text("Twice").tag(2.0)
-                            Text("Triple").tag(3.0)
+                            Text(word(.half)).tag(0.5)
+                            Text(word(.smaller)).tag(0.75)
+                            Text(word(.asExported)).tag(1.0)
+                            Text(word(.bigger)).tag(1.5)
+                            Text(word(.twice)).tag(2.0)
+                            Text(word(.triple)).tag(3.0)
                         }
                         .labelsHidden()
                         .frame(maxWidth: 200)
                     }
                 }
 
-                FarmCard(title: "Her moo") {
-                    Toggle("Moo now and then", isOn: $settings.mooEnabled)
+                FarmCard(title: word(.cardMoo)) {
+                    Toggle(word(.mooNowAndThen), isOn: $settings.mooEnabled)
                         .tint(Farm.grass)
-                    Toggle("Sometimes a different moo", isOn: $settings.extraVoices)
+                    Toggle(word(.differentMoo), isOn: $settings.extraVoices)
                         .tint(Farm.grass)
-                    Toggle("A loud, deep moo", isOn: $settings.loudMoo)
+                    Toggle(word(.loudMoo), isOn: $settings.loudMoo)
                         .tint(Farm.grass)
-                    Text("Her moo is made on the Mac, so there is no sound file to go missing.")
+                    Text(word(.mooNote))
                         .font(.system(.caption, design: .rounded))
                         .foregroundStyle(.secondary)
                 }
 
-                FarmCard(title: "A little about her") {
-                    Text("She wanders across the desktop on her own legs, and rests where she likes. Clicks pass straight through everything except her.")
+                FarmCard(title: word(.cardNote)) {
+                    Text(word(.aboutHer))
                         .font(.system(.callout, design: .rounded))
                         .foregroundStyle(.secondary)
-                    Text("Cow Pack © Léonard Rancourt")
+                    Text(word(.copyright))
                         .font(.system(.caption, design: .rounded))
                         .foregroundStyle(Farm.wood)
                 }
@@ -163,10 +175,10 @@ struct SettingsView: View {
                 .font(.system(size: 30))
             VStack(alignment: .leading, spacing: 2) {
                 Text(settings.name.trimmingCharacters(in: .whitespaces).isEmpty
-                     ? "Your cow" : settings.name)
+                     ? word(.yourCow) : settings.name)
                     .font(.system(.title3, design: .rounded).weight(.bold))
                     .foregroundStyle(.white)
-                Text("Settings on the farm")
+                Text(word(.settingsSubtitle))
                     .font(.system(.caption, design: .rounded))
                     .foregroundStyle(Farm.hay)
             }
@@ -187,6 +199,7 @@ final class SettingsModel: ObservableObject {
     @Published var modelScale: Double { didSet { store.modelScale = modelScale } }
     @Published var shadowEnabled: Bool { didSet { store.shadowEnabled = shadowEnabled } }
     @Published var calfEnabled: Bool { didSet { store.calfEnabled = calfEnabled } }
+    @Published var voiceEnabled: Bool { didSet { store.voiceEnabled = voiceEnabled } }
     @Published var language: String { didSet { store.language = language } }
     @Published var talkingEnabled: Bool { didSet { store.talkingEnabled = talkingEnabled } }
     @Published var modelID: String { didSet { store.modelID = modelID } }
@@ -204,6 +217,7 @@ final class SettingsModel: ObservableObject {
         modelScale = store.modelScale
         shadowEnabled = store.shadowEnabled
         calfEnabled = store.calfEnabled
+        voiceEnabled = store.voiceEnabled
         language = store.language
         talkingEnabled = store.talkingEnabled
         modelID = store.modelID
@@ -220,6 +234,7 @@ final class SettingsModel: ObservableObject {
         modelScale = store.modelScale
         shadowEnabled = store.shadowEnabled
         calfEnabled = store.calfEnabled
+        voiceEnabled = store.voiceEnabled
         language = store.language
         talkingEnabled = store.talkingEnabled
         modelID = store.modelID

@@ -98,12 +98,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
 
-        let talkEntry = NSMenuItem(title: "Talk to Her…", action: #selector(openTalk), keyEquivalent: "t")
+        let talkEntry = NSMenuItem(title: word(.menuTalk), action: #selector(openTalk), keyEquivalent: "t")
         talkEntry.target = self
         menu.addItem(talkEntry)
         talkItem = talkEntry
 
-        let hay = NSMenuItem(title: "Drop Hay", action: #selector(dropHay), keyEquivalent: "h")
+        let hay = NSMenuItem(title: word(.menuHay), action: #selector(dropHay), keyEquivalent: "h")
         hay.keyEquivalentModifierMask = [.option]
         hay.target = self
         hay.image = NSImage(systemSymbolName: "leaf.fill", accessibilityDescription: nil)
@@ -111,16 +111,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
 
-        let hide = NSMenuItem(title: "Hide Cow", action: #selector(toggleCow), keyEquivalent: "")
+        let hide = NSMenuItem(title: word(.menuHide), action: #selector(toggleCow), keyEquivalent: "")
         hide.target = self
         menu.addItem(hide)
         hideItem = hide
 
-        let settingsEntry = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
+        let settingsEntry = NSMenuItem(title: word(.menuSettings), action: #selector(openSettings), keyEquivalent: ",")
         settingsEntry.target = self
         menu.addItem(settingsEntry)
 
-        let update = NSMenuItem(title: "Update Cow…", action: #selector(updateCow), keyEquivalent: "")
+        let update = NSMenuItem(title: word(.menuUpdate), action: #selector(updateCow), keyEquivalent: "")
         update.target = self
         menu.addItem(update)
 
@@ -134,12 +134,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         copyright.isEnabled = false
         menu.addItem(copyright)
 
-        let quit = NSMenuItem(title: "Quit Cow Pack", action: #selector(quit), keyEquivalent: "q")
+        let quit = NSMenuItem(title: word(.menuQuit), action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
 
         item.menu = menu
         statusItem = item
+    }
+
+    /// One piece of the interface, in the language chosen for her.
+    private func word(_ key: CowStrings.Key) -> String {
+        CowStrings.text(key, dutch: settings.speaksDutch)
+    }
+
+    /// Keeps the menu bar's own words in her language, so switching it changes the menu at once.
+    private func refreshMenuWords() {
+        guard let menu = statusItem?.menu else { return }
+        let titles: [(CowStrings.Key, Selector?)] = [
+            (.menuTalk, #selector(openTalk)),
+            (.menuHay, #selector(dropHay)),
+            (.menuHide, hideItem?.action),
+            (.menuSettings, #selector(openSettings)),
+            (.menuUpdate, #selector(updateCow)),
+            (.menuQuit, #selector(quit))
+        ]
+        for item in menu.items {
+            guard let action = item.action,
+                  let match = titles.first(where: { $0.1 == action })
+            else { continue }
+            let wanted = word(match.0)
+            if item.title != wanted { item.title = wanted }
+        }
+        if let window = settingsWindow { window.title = word(.settingsWindowTitle) }
+        if let window = talkWindow { window.title = word(.chatWindowTitle) }
     }
 
     private static var versionText: String {
@@ -161,6 +188,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !settings.talkingEnabled { talkWindow?.close() }
         petView?.apply(settings: settings)
         settingsModel?.refresh()
+        talkModel?.refresh()
+        refreshMenuWords()
     }
 
     @objc private func openSettings() {
@@ -175,7 +204,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                   styleMask: [.titled, .closable, .miniaturizable],
                                   backing: .buffered,
                                   defer: false)
-            window.title = "Cow Pack Settings"
+            window.title = word(.settingsWindowTitle)
             window.contentView = hosting
             window.isReleasedWhenClosed = false
             window.center()
@@ -220,11 +249,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return "Coming over."
         case .hide:
             petView?.setCowVisible(false)
-            hideItem?.title = "Bring Cow Back"
+            hideItem?.title = word(.menuShow)
             return "I'll be out of the way for a bit."
         case .show:
             petView?.setCowVisible(true)
-            hideItem?.title = "Hide Cow"
+            hideItem?.title = word(.menuHide)
             return "Here I am again."
         case .quiet:
             settings.mooEnabled = false
@@ -236,7 +265,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             openSettings()
             return "Opening my settings."
         case .help:
-            return CowCommand.helpText
+            return CowCommand.helpText(dutch: settings.speaksDutch)
         case .time:
             return helper.timeNow(dutch: settings.speaksDutch)
         case .date:
@@ -279,9 +308,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
         guard menu === statusItem?.menu else { return }
 
+        refreshMenuWords()
         let name = settings.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let doing = petView?.doing ?? "out of sight"
-        doingItem?.title = name.isEmpty ? "She is \(doing)" : "\(name) is \(doing)"
+        let doing = CowStrings.doing(petView?.doing ?? "out of sight", dutch: settings.speaksDutch)
+        doingItem?.title = name.isEmpty
+            ? String(format: word(.doingPrefix), doing)
+            : String(format: word(.doingWithName), name, doing)
     }
 
     // MARK: - Good morning
@@ -324,7 +356,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func openTalk() {
         guard settings.talkingEnabled else { return }
         if talkWindow == nil {
-            let model = TalkModel(brain: talk, name: { [weak self] in self?.settings.name ?? "" })
+            let model = TalkModel(brain: talk,
+                                  name: { [weak self] in self?.settings.name ?? "" },
+                                  dutch: { [weak self] in self?.settings.speaksDutch ?? false })
             model.onSay = { [weak self] text in self?.petView?.say(text) }
             model.onCommand = { [weak self] command in self?.run(command) ?? "I can't do that just now." }
             model.onCommandSaid = { [weak self] text in self?.petView?.reply(text) }
@@ -339,7 +373,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                   styleMask: [.titled, .closable, .miniaturizable],
                                   backing: .buffered,
                                   defer: false)
-            window.title = "Talk to Her"
+            window.title = word(.chatWindowTitle)
             window.contentView = hosting
             window.isReleasedWhenClosed = false
             window.center()
@@ -362,7 +396,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let petView else { return }
         let show = !petView.isCowVisible
         petView.setCowVisible(show)
-        hideItem?.title = show ? "Hide Cow" : "Bring Cow Back"
+        hideItem?.title = show ? word(.menuHide) : word(.menuShow)
     }
 
     /// Rebuilds this very copy of the app from its project folder and starts it again, so a new
