@@ -98,6 +98,8 @@ struct SettingsView: View {
                 FarmCard(title: "Around the farm") {
                     Toggle("A shadow under her", isOn: $settings.shadowEnabled)
                         .tint(Farm.grass)
+                    Toggle("A calf follows her about", isOn: $settings.calfEnabled)
+                        .tint(Farm.grass)
                     Toggle("She may talk to you", isOn: $settings.talkingEnabled)
                         .tint(Farm.grass)
                 }
@@ -184,6 +186,7 @@ final class SettingsModel: ObservableObject {
     @Published var modelTurn: Int { didSet { store.modelTurn = modelTurn } }
     @Published var modelScale: Double { didSet { store.modelScale = modelScale } }
     @Published var shadowEnabled: Bool { didSet { store.shadowEnabled = shadowEnabled } }
+    @Published var calfEnabled: Bool { didSet { store.calfEnabled = calfEnabled } }
     @Published var language: String { didSet { store.language = language } }
     @Published var talkingEnabled: Bool { didSet { store.talkingEnabled = talkingEnabled } }
     @Published var modelID: String { didSet { store.modelID = modelID } }
@@ -200,6 +203,7 @@ final class SettingsModel: ObservableObject {
         modelTurn = store.modelTurn
         modelScale = store.modelScale
         shadowEnabled = store.shadowEnabled
+        calfEnabled = store.calfEnabled
         language = store.language
         talkingEnabled = store.talkingEnabled
         modelID = store.modelID
@@ -215,6 +219,7 @@ final class SettingsModel: ObservableObject {
         modelTurn = store.modelTurn
         modelScale = store.modelScale
         shadowEnabled = store.shadowEnabled
+        calfEnabled = store.calfEnabled
         language = store.language
         talkingEnabled = store.talkingEnabled
         modelID = store.modelID

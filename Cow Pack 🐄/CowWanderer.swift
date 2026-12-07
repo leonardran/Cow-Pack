@@ -153,6 +153,18 @@ final class CowWanderer {
 
     /// Where the mouse is on the desktop, in scene units, set by the view every frame.
     var pointer: (x: Float, z: Float)?
+
+    /// Her mother, when she is the calf following her: she keeps a little way behind, walks
+    /// after her when she slips behind, trots when she is far, and stands beside her when she
+    /// has caught up.
+    var follow: (x: Float, z: Float)?
+    /// How far behind her mother she likes to stand, in scene units.
+    var followDistance: Float = 1.85
+    /// True while she is trotting after her mother, for the pose that goes with it.
+    private var followingTrot = false
+    /// Counts down to her next glance or sit while she waits for her mother.
+    private var followRest: Float = Float.random(in: 1...3)
+
     /// Where the screen she is looked at from sits, so she can look out at you.
     let viewer: (x: Float, z: Float) = (0, 15)
 
@@ -455,6 +467,7 @@ final class CowWanderer {
     private func walk(delta: Float) {
         var goalSpeed: Float = 0
         let headingBefore = heading
+        followingTrot = false
 
         if isSleepingWithMac {
             // Asleep with the Mac: she stays where she is until you come back.
@@ -526,6 +539,49 @@ final class CowWanderer {
         } else if strokeLevel > 0.15 {
             // Being petted: she stands still and lets the hand move over her.
             goalSpeed = 0
+        } else if let mother = follow {
+            // The calf keeps a little way behind her mother: she walks after her when she
+            // slips behind, trots when she is far, and stands beside her when she has caught up.
+            let dx = mother.x - x
+            let dz = mother.z - z
+            let distance = (dx * dx + dz * dz).squareRoot()
+            let far = distance > followDistance + 0.9
+
+            if distance > followDistance {
+                // Catching up on her own legs, faster the further her mother has got away.
+                followingTrot = far
+                let facing = steer(towards: atan2(dx, dz), delta: delta)
+                let hurry: Float = far ? trotSpeed * 0.9 : walkSpeed * 1.15
+                goalSpeed = hurry * max(0, facing) * min(1, (distance - followDistance) / 0.5)
+                idle = nil
+                idleRemaining = 0
+                idleIsCommanded = false
+                followRest = Float.random(in: 1.2...3)
+            } else if distance < followDistance * 0.55 {
+                // Her mother has come right up to her: she steps aside to keep a little room.
+                let facing = steer(towards: atan2(-dx, -dz), delta: delta)
+                goalSpeed = walkSpeed * 0.55 * max(0, facing)
+                idle = nil
+                idleRemaining = 0
+                idleIsCommanded = false
+            } else {
+                // Close enough: she stays beside her mother, looking around or sitting down.
+                goalSpeed = 0
+                if idle != nil {
+                    idleRemaining -= delta
+                    if idleRemaining <= 0 {
+                        self.idle = nil
+                        idleIsCommanded = false
+                        followRest = Float.random(in: 2...6)
+                    }
+                } else {
+                    followRest -= delta
+                    if followRest <= 0 {
+                        idle = Float.random(in: 0...1) < 0.34 ? .sit : .glance
+                        idleRemaining = Float.random(in: 2.5...5.5)
+                    }
+                }
+            }
         } else if sniffRemaining > 0, let point = sniffPoint {
             // Walk over to the mouse, stop just in front of it and turn to face it.
             let dx = point.x - x
@@ -601,7 +657,8 @@ final class CowWanderer {
         let turning = min(1, (delta > 0 ? turned / delta : 0) / 1.5)
         let stepping = max(pace, turning * 0.7)
         gaitAmount += (stepping * stepping - gaitAmount) * min(1, delta * 9)
-        trotAmount += ((callPoint != nil ? 1 : 0) - trotAmount) * min(1, delta * 3.5)
+        trotAmount += (((callPoint != nil || followingTrot) ? 1 : 0) - trotAmount)
+            * min(1, delta * 3.5)
     }
 
     /// Turns towards a bearing, as fast as she can, and returns how squarely she is facing it.

@@ -21,7 +21,8 @@ pull request.
   the settings and in her chat. (build 42)
 - [x] **Slash suggestions as you type** — only the commands that match what you have typed, with
   the one you have typed in full lit up. (build 42)
-- [ ] **A calf** — a smaller cow who trots after her mother about the desktop, and moos higher.
+- [x] **A calf** — a smaller cow who trots after her mother about the desktop, keeps a step
+  behind her and moos higher. (built, not yet a release)
 - [ ] **A bell on a collar** — a small ring as she walks, a louder one when she trots.
 - [ ] **Her own scale** — one slider from a calf on the desktop to a cow half the screen high,
   with Tiny, Small, Normal, Large and Huge kept as quick stops.

@@ -12,6 +12,9 @@ final class PetSceneView: SCNView {
 
     let petScene: PetScene
     private(set) var wanderer: CowWanderer
+    /// Her calf, when the settings ask for one, and whether they do.
+    private var calf: Calf?
+    private var calfEnabled = false
 
     private var ticker: Timer?
     private var lastTick: CFTimeInterval = CACurrentMediaTime()
@@ -76,10 +79,19 @@ final class PetSceneView: SCNView {
         let screen = DistributedNotificationCenter.default()
 
         compose(workspace, [NSWorkspace.willSleepNotification,
-                            NSWorkspace.screensDidSleepNotification]) { $0?.wanderer.sleepWithMac() }
+                            NSWorkspace.screensDidSleepNotification]) {
+            $0?.wanderer.sleepWithMac()
+            $0?.calf?.wanderer.sleepWithMac()
+        }
         compose(workspace, [NSWorkspace.didWakeNotification,
-                            NSWorkspace.screensDidWakeNotification]) { $0?.wanderer.wakeWithMac() }
-        compose(screen, [Notification.Name("com.apple.screenIsLocked")]) { $0?.wanderer.sleepWithMac() }
+                            NSWorkspace.screensDidWakeNotification]) {
+            $0?.wanderer.wakeWithMac()
+            $0?.calf?.wanderer.wakeWithMac()
+        }
+        compose(screen, [Notification.Name("com.apple.screenIsLocked")]) {
+            $0?.wanderer.sleepWithMac()
+            $0?.calf?.wanderer.sleepWithMac()
+        }
         compose(screen, [Notification.Name("com.apple.screenIsUnlocked")]) { $0?.wokeUp() }
     }
 
@@ -161,6 +173,7 @@ final class PetSceneView: SCNView {
         guard isCowVisible else { return }
         updatePointer()
         wanderer.update(delta: delta)
+        calf?.update(delta: delta, mother: wanderer)
         updateMoo(delta: delta)
         updateShadow()
         updateHay(delta: delta)
@@ -180,7 +193,8 @@ final class PetSceneView: SCNView {
     /// Rests the whole scene while the cow stands still and only its idle pose moves, which
     /// is where most of the battery goes on a full-screen, always-on-top window.
     private func updateFrameRate() {
-        let rate = (wanderer.isMoving || isDraggingCow) ? 30 : 20
+        let moving = wanderer.isMoving || (calf?.wanderer.isMoving ?? false) || isDraggingCow
+        let rate = moving ? 30 : 20
         if preferredFramesPerSecond != rate {
             preferredFramesPerSecond = rate
         }
@@ -205,7 +219,8 @@ final class PetSceneView: SCNView {
     /// Takes the cow off the desktop, or puts it back, without stopping the app.
     func setCowVisible(_ visible: Bool) {
         petScene.cow.root.isHidden = !visible
-        petScene.shadowNode.isHidden = !(visible && (settings?.shadowEnabled ?? false))
+        calf?.model.root.isHidden = !visible
+        updateShadow()
         // Nothing on the desktop moves while the cow is away, so the screen can stop being redrawn.
         isPlaying = visible
         if !visible {
@@ -272,6 +287,7 @@ final class PetSceneView: SCNView {
     /// You are back: she wakes, stretches, and greets you once the stretch has started.
     private func wokeUp() {
         wanderer.wakeWithMac()
+        calf?.wanderer.wakeWithMac()
         greetCountdown = 0.7
     }
 
@@ -284,11 +300,14 @@ final class PetSceneView: SCNView {
     func wakeUp() {
         wanderer.wakeWithMac()
         wanderer.stretch()
+        calf?.wanderer.wakeWithMac()
+        calf?.wanderer.stretch()
     }
 
     /// Wakes her from sleeping with the Mac, because a command was given.
     func wakeIfAsleep() {
         wanderer.wakeIfAsleep()
+        calf?.wanderer.wakeIfAsleep()
     }
 
     /// Now and then, when she has nothing else on, she asks you something herself.
@@ -303,10 +322,13 @@ final class PetSceneView: SCNView {
         wanderer.say(CowChatter.question(dutch: settings?.speaksDutch ?? false))
     }
 
-    /// She moos once, from the menu or a command, and says whether it was heard.
+    /// She moos once, from the menu or a command, and says whether it was heard. Her calf moos
+    /// too, whether her mother's voice came out or not.
     @discardableResult
     func mooNow() -> Bool {
-        moo.mooNow()
+        let heard = moo.mooNow()
+        calf?.mooNow()
+        return heard
     }
 
     /// She dances on the spot for a few seconds.
@@ -340,19 +362,31 @@ final class PetSceneView: SCNView {
     /// Follows the settings: a new size only when it actually changed.
     func apply(settings: CowSettings) {
         self.settings = settings
-        if appliedScale != settings.sizeScale || appliedModel != settings.modelID {
+
+        let rebuilt = appliedScale != settings.sizeScale || appliedModel != settings.modelID
+        if rebuilt {
             appliedScale = settings.sizeScale
             appliedModel = settings.modelID
             rebuild(scale: settings.sizeScale, variant: settings.variant)
         }
+
+        let calfChanged = calfEnabled != settings.calfEnabled
+        calfEnabled = settings.calfEnabled
+        if calfChanged || (rebuilt && calfEnabled) {
+            rebuildCalf()
+        }
+
         petScene.cow.setModelNudge(turnDegrees: Double(settings.modelTurn), scale: CGFloat(settings.modelScale))
         petScene.cow.setName(settings.name)
+        calf?.model.setModelNudge(turnDegrees: Double(settings.modelTurn), scale: CGFloat(settings.modelScale))
+        calf?.setMotherScale(settings.sizeScale * CGFloat(settings.modelScale))
         moo.isMuted = !settings.mooEnabled
         moo.extraVoices = settings.extraVoices
         moo.loudMoo = settings.loudMoo
+        calf?.isMuted = !settings.mooEnabled
         talkingEnabled = settings.talkingEnabled
         if !talkingEnabled { wanderer.stopTalking() }
-        petScene.shadowNode.isHidden = !settings.shadowEnabled || !isCowVisible
+        updateShadow()
     }
 
     /// Resizes the cow without moving it off its spot.
@@ -373,6 +407,35 @@ final class PetSceneView: SCNView {
         model.root.isHidden = !wasVisible
     }
 
+    /// Builds her calf in the look and size she has now, or takes her off the desktop, keeping
+    /// where the last calf was so a new one doesn't jump to the middle of the screen.
+    private func rebuildCalf() {
+        let previous = calf
+        if let previous {
+            petScene.remove(calf: previous.model)
+        }
+        calf = nil
+
+        guard calfEnabled else {
+            updateShadow()
+            return
+        }
+
+        let sizeScale = settings?.sizeScale ?? 1
+        let motherScale = sizeScale * CGFloat(settings?.modelScale ?? 1)
+        let calf = Calf(variant: settings?.variant ?? .cow,
+                        scale: sizeScale * Calf.sizeOfMother,
+                        motherScale: motherScale,
+                        turn: settings?.modelTurn ?? 0,
+                        nudge: settings?.modelScale ?? 1,
+                        adopting: previous)
+        petScene.add(calf: calf.model)
+        calf.model.root.isHidden = !isCowVisible
+        calf.isMuted = !(settings?.mooEnabled ?? true)
+        self.calf = calf
+        updateShadow()
+    }
+
     /// A moo now and then, while the cow is actually walking.
     private func updateMoo(delta: Float) {
         guard isCowVisible else { return }
@@ -383,15 +446,30 @@ final class PetSceneView: SCNView {
         if wanderer.isMoving { moo.moo() }
     }
 
-    /// Her shadow sits on the desktop under her, shrinks as she is picked up, and follows her size.
+    /// Their shadows sit on the desktop under them, shrink as they are picked up, and follow
+    /// their size.
     private func updateShadow() {
+        let shadowOn = (settings?.shadowEnabled ?? false) && isCowVisible
+
         let node = petScene.shadowNode
-        guard !node.isHidden else { return }
-        let scale = wanderer.figureScale * (1 - 0.22 * CGFloat(wanderer.lift))
-        let here = wanderer.position
-        node.position = SCNVector3(here.x, node.position.y, here.z)
-        node.scale = SCNVector3(scale, scale, 1)
-        node.opacity = CGFloat(1 - 0.45 * wanderer.lift)
+        node.isHidden = !shadowOn
+        if shadowOn {
+            let scale = wanderer.figureScale * (1 - 0.22 * CGFloat(wanderer.lift))
+            let here = wanderer.position
+            node.position = SCNVector3(here.x, node.position.y, here.z)
+            node.scale = SCNVector3(scale, scale, 1)
+            node.opacity = CGFloat(1 - 0.45 * wanderer.lift)
+        }
+
+        let calfNode = petScene.calfShadowNode
+        calfNode.isHidden = !(shadowOn && calf != nil)
+        if shadowOn, let calf {
+            let scale = calf.wanderer.figureScale * (1 - 0.22 * CGFloat(calf.wanderer.lift))
+            let here = calf.wanderer.position
+            calfNode.position = SCNVector3(here.x, calfNode.position.y, here.z)
+            calfNode.scale = SCNVector3(scale, scale, 1)
+            calfNode.opacity = CGFloat(1 - 0.45 * calf.wanderer.lift)
+        }
     }
 
     // MARK: - Click-through

@@ -23,6 +23,9 @@ final class MooEngine {
     var extraVoices = true
     /// The very loud, bass-boosted moo.
     var loudMoo = false
+    /// True for her calf: her moo is the higher, smaller one, and never the deep, the
+    /// bass-boosted or the loud one, whatever the settings say.
+    var isCalf = false
 
     /// Every voice, one entry per pitch it is kept at.
     private var own: [NSSound] = []
@@ -70,6 +73,16 @@ final class MooEngine {
     }
 
     private func speak(forced: Bool) -> Bool {
+        if isCalf {
+            // The calf's own voice: higher than her mother's, and a little quieter.
+            let voice = calf.isEmpty ? own : calf
+            guard let sound = voice.randomElement() else { return false }
+            sound.stop()
+            sound.volume = mixVolume * 0.7
+            sound.currentTime = 0
+            return sound.play()
+        }
+
         let voice: [NSSound]
         if loudMoo {
             voice = bass

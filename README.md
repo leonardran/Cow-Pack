@@ -32,6 +32,8 @@ macOS 14 or later, on Apple Silicon and Intel Macs. The link always gives the ne
   bass-boosted one if you ask for it.
 - **Eats hay**: drop a bale from the menu, or with `/hay`, and she goes over to it, waits for it
   to settle, and eats it a mouthful at a time.
+- **Brings her calf**: if you ask for one, a smaller cow trots after her about the desktop,
+  keeps a step behind her and moos higher, and lies down when her mother does.
 - **Talks**: double-click her, or choose *Talk to Her…* (⌘T), and say something.
 
 ## Talking to her
@@ -58,9 +60,10 @@ you were doing before. Type a slash to see everything she can be told to do:
 ## Settings
 
 Her name (on a small tag above her), her size, which model she wears — a cartoon cow or a
-realistic one — the language she answers in, and whether she has a shadow or may talk. The
-model section turns the model on the spot and scales it beyond its exported size; the sound
-section has her moo, the extra voices and the loud one. *Settings…* (⌘,) is in her menu bar menu.
+realistic one — the language she answers in, and whether she has a shadow, may talk, or has her
+calf trotting after her. The model section turns the model on the spot and scales it beyond its
+exported size; the sound section has her moo, the extra voices and the loud one. *Settings…* (⌘,)
+is in her menu bar menu.
 
 ## Update
 

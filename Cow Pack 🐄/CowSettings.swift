@@ -45,6 +45,7 @@ final class CowSettings {
         static let model = "cowModel"
         static let extraVoices = "extraVoices"
         static let loudMoo = "loudMoo"
+        static let calf = "calfEnabled"
     }
 
     private let defaults: UserDefaults
@@ -103,6 +104,11 @@ final class CowSettings {
         didSet { guard shadowEnabled != oldValue else { return }; save(shadowEnabled, Key.shadow); onChange?() }
     }
 
+    /// Whether her calf trots after her about the desktop.
+    var calfEnabled: Bool {
+        didSet { guard calfEnabled != oldValue else { return }; save(calfEnabled, Key.calf); onChange?() }
+    }
+
     /// Whether she speaks Dutch, by choice or, when left automatic, by the Mac's own language.
     var speaksDutch: Bool {
         spokenLanguage.isDutch
@@ -131,6 +137,7 @@ final class CowSettings {
         modelTurn = defaults.object(forKey: Key.modelTurn) as? Int ?? 0
         modelScale = defaults.object(forKey: Key.modelScale) as? Double ?? 1
         shadowEnabled = defaults.object(forKey: Key.shadow) as? Bool ?? false
+        calfEnabled = defaults.object(forKey: Key.calf) as? Bool ?? false
         language = defaults.string(forKey: Key.language) ?? Language.automatic.rawValue
         talkingEnabled = defaults.object(forKey: Key.talking) as? Bool ?? true
         extraVoices = defaults.object(forKey: Key.extraVoices) as? Bool ?? true

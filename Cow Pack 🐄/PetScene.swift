@@ -21,6 +21,8 @@ final class PetScene {
     let ground = SCNNode()
     /// Her shadow on the desktop, shown only when the setting asks for it.
     let shadowNode = SCNNode()
+    /// Her calf's shadow, smaller than her own and shown with it.
+    let calfShadowNode = SCNNode()
     /// The bales of hay dropped for her.
     let hay: HayField
     let cameraNode = SCNNode()
@@ -33,6 +35,7 @@ final class PetScene {
         buildLights()
         buildGround()
         buildShadow()
+        buildCalfShadow()
         scene.rootNode.addChildNode(cow.root)
     }
 
@@ -41,6 +44,16 @@ final class PetScene {
         cow.root.removeFromParentNode()
         cow = model
         scene.rootNode.addChildNode(model.root)
+    }
+
+    /// Puts her calf on the desktop, beside her.
+    func add(calf model: CowModel) {
+        scene.rootNode.addChildNode(model.root)
+    }
+
+    /// Takes her calf off the desktop, for when she is no longer asked for.
+    func remove(calf model: CowModel) {
+        model.root.removeFromParentNode()
     }
 
     /// Fits the projection to the window so one scene unit is always `pointsPerUnit` points.
@@ -115,7 +128,16 @@ final class PetScene {
     }
 
     private func buildShadow() {
-        let plane = SCNPlane(width: 3.3, height: 2.7)
+        buildShadow(in: shadowNode, width: 3.3, height: 2.7)
+    }
+
+    /// Her calf's shadow, smaller than her own and shown with it.
+    private func buildCalfShadow() {
+        buildShadow(in: calfShadowNode, width: 1.8, height: 1.5)
+    }
+
+    private func buildShadow(in node: SCNNode, width: CGFloat, height: CGFloat) {
+        let plane = SCNPlane(width: width, height: height)
         let material = SCNMaterial()
         material.lightingModel = .constant
         material.diffuse.contents = CowTextures.contactShadow()
@@ -124,11 +146,11 @@ final class PetScene {
         material.isDoubleSided = false
         plane.firstMaterial = material
 
-        shadowNode.name = "contactShadow"
-        shadowNode.geometry = plane
-        shadowNode.eulerAngles = SCNVector3(-CGFloat.pi / 2, 0, 0)
-        shadowNode.position = SCNVector3(0, 0.02, 0)
-        shadowNode.isHidden = true
-        scene.rootNode.addChildNode(shadowNode)
+        node.name = "contactShadow"
+        node.geometry = plane
+        node.eulerAngles = SCNVector3(-CGFloat.pi / 2, 0, 0)
+        node.position = SCNVector3(0, 0.02, 0)
+        node.isHidden = true
+        scene.rootNode.addChildNode(node)
     }
 }
