@@ -100,6 +100,26 @@ jobs:
             -srcfolder "$staging" -ov -format UDZO -fs HFS+ "Cow-Pack.dmg"
           ls -lh Cow-Pack.dmg
 
+      - name: Write the release notes and keep the version list
+        env:
+          VERSION: ${{ needs.decide.outputs.version }}
+          BUILD: ${{ github.run_number }}
+        run: |
+          /usr/bin/python3 .github/scripts/release-notes.py \
+            --version "$VERSION" --build "$BUILD" \
+            --notes "$RUNNER_TEMP/notes.md" \
+            --repository "$GITHUB_REPOSITORY"
+          # The version goes into the list in the repo too, so GitHub always shows the newest one.
+          git config user.name "Cow Pack"
+          git config user.email "cow@users.noreply.github.com"
+          git add RELEASES.md
+          if ! git diff --staged --quiet; then
+            git commit -m "Release $VERSION (build $BUILD)"
+            git push origin "HEAD:${GITHUB_REF_NAME}" 2>/dev/null \
+              || git push origin "HEAD:main" 2>/dev/null \
+              || echo "::warning::Could not push the release list; it is in the artifact instead."
+          fi
+
       - name: Keep the DMG with the run
         uses: actions/upload-artifact@v4
         with:
@@ -119,10 +139,10 @@ jobs:
           elif [ "$REF_TYPE" = "tag" ]; then
             gh release create "$TAG" Cow-Pack.dmg \
               --title "Cow Pack $VERSION" \
-              --generate-notes
+              --notes-file "$RUNNER_TEMP/notes.md"
           else
             gh release create "$TAG" Cow-Pack.dmg \
               --target "$GITHUB_SHA" \
               --title "Cow Pack $VERSION" \
-              --generate-notes
+              --notes-file "$RUNNER_TEMP/notes.md"
           fi

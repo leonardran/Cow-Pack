@@ -13,23 +13,31 @@ struct TalkView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // The barn: a wooden sign on top, then the conversation on cream.
+            HStack(spacing: 8) {
+                Text("🐄")
+                    .font(.system(size: 20))
+                Text("Chat with her")
+                    .font(.system(.headline, design: .rounded).weight(.bold))
+                    .foregroundStyle(.white)
+                Spacer()
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Farm.wood)
+
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
                         ForEach(talk.lines) { line in
-                            Text(line.text)
-                                .textSelection(.enabled)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
-                                .background(line.fromHer ? AnyShapeStyle(.quaternary)
-                                                         : AnyShapeStyle(Color.accentColor.opacity(0.22)),
-                                            in: RoundedRectangle(cornerRadius: 12))
-                                .frame(maxWidth: .infinity, alignment: line.fromHer ? .leading : .trailing)
+                            bubble(for: line)
                                 .id(line.id)
                         }
                     }
                     .padding(14)
                 }
+                .background(Farm.cream)
                 .onChange(of: talk.lines.count) {
                     if let last = talk.lines.last?.id {
                         withAnimation { proxy.scrollTo(last, anchor: .bottom) }
@@ -37,23 +45,36 @@ struct TalkView: View {
                 }
             }
 
-            Divider()
-
             if talk.showsCommands {
                 VStack(alignment: .leading, spacing: 2) {
-                    ForEach(CowCommand.entries) { entry in
+                    HStack(spacing: 6) {
+                        Image(systemName: "ellipsis.bubble")
+                            .foregroundStyle(Farm.barn)
+                        Text(talk.thinkingLine)
+                            .font(.system(.callout, design: .rounded).weight(.semibold))
+                            .foregroundStyle(Farm.barn)
+                    }
+                    .padding(.bottom, 2)
+
+                    ForEach(talk.matchingCommands) { entry in
+                        let isFirst = entry.id == talk.matchingCommands.first?.id
                         Button {
                             talk.draft = entry.command
                         } label: {
                             HStack(spacing: 8) {
                                 Text(entry.command)
-                                    .font(.system(.callout, design: .monospaced))
-                                    .frame(width: 74, alignment: .leading)
+                                    .font(.system(.callout, design: .monospaced).weight(.semibold))
+                                    .foregroundStyle(isFirst ? Color.white : Farm.barn)
+                                    .frame(width: 84, alignment: .leading)
                                 Text(entry.summary)
-                                    .font(.callout)
-                                    .foregroundStyle(.secondary)
+                                    .font(.system(.callout, design: .rounded))
+                                    .foregroundStyle(isFirst ? Color.white.opacity(0.9) : Farm.wood)
                             }
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(isFirst ? Farm.barn : Color.clear,
+                                        in: RoundedRectangle(cornerRadius: 6))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -61,21 +82,56 @@ struct TalkView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                Divider()
+                .background(Farm.hay.opacity(0.25))
             }
 
+            // The feed trough: where you type to her.
             HStack(spacing: 8) {
                 TextField("Say something to her, or type /help…", text: $talk.draft)
                     .textFieldStyle(.roundedBorder)
                     .focused($typing)
                     .onSubmit { talk.send() }
-                Button("Send") { talk.send() }
-                    .disabled(!talk.canSend)
+                Button {
+                    talk.send()
+                } label: {
+                    Text("Send")
+                        .font(.system(.body, design: .rounded).weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 5)
+                        .background(talk.canSend ? Farm.barn : Farm.wood.opacity(0.4),
+                                    in: RoundedRectangle(cornerRadius: 8))
+                }
+                .buttonStyle(.plain)
+                .disabled(!talk.canSend)
             }
             .padding(12)
+            .background(Farm.cream)
         }
-        .frame(width: 400, height: 440)
+        .frame(width: 400, height: 460)
+        .background(Farm.cream)
         .onAppear { typing = true }
+    }
+
+    /// Her words come in a cream speech bubble with a barn-red edge; yours in hay.
+    @ViewBuilder
+    private func bubble(for line: CowTalk.Line) -> some View {
+        let fill = line.fromHer ? Color.white : Farm.hay.opacity(0.45)
+        HStack {
+            if !line.fromHer { Spacer(minLength: 40) }
+            Text(line.text)
+                .font(.system(.body, design: .rounded))
+                .foregroundStyle(Farm.wood)
+                .textSelection(.enabled)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(fill, in: RoundedRectangle(cornerRadius: 14))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14)
+                        .stroke(line.fromHer ? Farm.barn.opacity(0.35) : Farm.wood.opacity(0.2), lineWidth: 1)
+                )
+            if line.fromHer { Spacer(minLength: 40) }
+        }
     }
 }
 
@@ -106,6 +162,23 @@ final class TalkModel: ObservableObject {
     /// True while a slash is being typed, when every command is listed for you.
     var showsCommands: Bool {
         draft.trimmingCharacters(in: .whitespaces).hasPrefix("/")
+    }
+
+    /// The commands that match what is typed so far; the first is what Return will do.
+    var matchingCommands: [CowCommand.Entry] {
+        CowCommand.matches(for: draft)
+    }
+
+    /// What she is doing while the slash command is being typed, so you can see it is understood.
+    var thinkingLine: String {
+        let typed = draft.trimmingCharacters(in: .whitespaces)
+        guard let first = matchingCommands.first else {
+            return "Not a command I know yet — keep typing, or /help"
+        }
+        if typed == first.command.components(separatedBy: " ").first {
+            return "Got it — press Return to \(first.summary)"
+        }
+        return "Thinking… \(first.command.components(separatedBy: " ").first ?? "") is the one"
     }
 
     var canSend: Bool {

@@ -90,6 +90,9 @@ final class CowWanderer {
         var legSplay: Float = 0
         /// Folds the model's own legs under her when she sits or lies down.
         var legFold: Float = 0
+        /// Folds only her rear legs, for a sit: she sits back on them the way a dog does, with her
+        /// front legs straight in front of her.
+        var rearFold: Float = 0
         var breathing: Float = 0
         var sleep: Float = 0
         /// How flat the body is squashed, which sells lying down for a model without limbs.
@@ -107,6 +110,7 @@ final class CowWanderer {
             lyingFold += (target.lyingFold - lyingFold) * step
             legSplay += (target.legSplay - legSplay) * step
             legFold += (target.legFold - legFold) * step
+            rearFold += (target.rearFold - rearFold) * step
             breathing += (target.breathing - breathing) * step
             sleep += (target.sleep - sleep) * step
             squash += (target.squash - squash) * step
@@ -908,11 +912,12 @@ final class CowWanderer {
 
         case .sit:
             if cow.hasLimbs {
-                // Sits down on folded legs: her rump drops onto the desktop.
+                // Sits the way a dog does: her rear legs fold under her and her rump drops onto the
+                // desktop, while her front legs stay straight and hold her up in front.
                 target.bodyDrop = 0.26
                 target.bodyPitch = -0.12
                 target.backFold = -1.40
-                target.legFold = 1
+                target.rearFold = 1
                 target.headPitch = 0.08
             } else {
                 target.bodyDrop = 0.24
@@ -1081,6 +1086,7 @@ final class CowWanderer {
         cow.stride = gait
         cow.gaitAmount = walking
         cow.legFold = pose.legFold
+        cow.rearFold = pose.rearFold
         cow.headTurn = headTurn + pose.headYaw
             + sin(clock * 1.55) * 0.40 * danceAmount
             + sin(clock * 3.1) * 0.08 * danceAmount

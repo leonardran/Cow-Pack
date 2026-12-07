@@ -57,6 +57,18 @@ enum CowCommand {
         let summary: String
     }
 
+    /// The entries that match what has been typed so far, in the order they are listed. The first
+    /// one is what she will act on if you press Return.
+    static func matches(for typed: String) -> [Entry] {
+        let text = typed.trimmingCharacters(in: .whitespaces).lowercased()
+        guard text.hasPrefix("/") else { return [] }
+        let word = text.dropFirst().split(separator: " ", maxSplits: 1).first.map(String.init) ?? ""
+        return entries.filter { entry in
+            let name = entry.command.split(separator: " ").first.map { String($0.dropFirst()) } ?? ""
+            return word.isEmpty || name.hasPrefix(word)
+        }
+    }
+
     /// Everything she can be told to do, which is also what typing a slash shows you.
     static let entries: [Entry] = [
         Entry(command: "/moo", summary: "she moos"),

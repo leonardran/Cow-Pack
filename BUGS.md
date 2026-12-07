@@ -1,0 +1,57 @@
+# Bug fixes 🐄
+
+Every fix that goes into Cow Pack is written down here, newest first, with the version it went
+out in. If you find something wrong, this is also the place to check whether it has already been
+fixed.
+
+The build number in the menu bar — *Cow Pack 1.0 (build 46)* — tells you which of these you have.
+
+## Not yet in a release
+
+_Nothing waiting._
+
+## Build 42 — the sit, the feet and the commands
+
+- **Sitting like a dog.** `/sit` folded all four of her legs, which looked like a cow lying down.
+  Now only her rear legs fold and her rump drops onto the desktop, with her front legs straight in
+  front of her, the way a dog sits.
+- **The sit that never showed.** Answering you stood her back up, so `/sit` was undone the moment
+  she replied. A pose you ask for now survives her answer, and lasts until its time is up or you
+  click or drag her.
+- **Feet stretching out.** The part of her mesh that belonged to a leg was a circle drawn round the
+  hoof, and it kept catching the belly between her legs: her underside ballooned and her feet were
+  pulled out of shape with every step. Each foot is now found from its own sole, and the leg takes
+  only its own column of mesh.
+- **Hooves on the wrong spots.** On the realistic cow the front feet were placed back under her ribs
+  because each one was the average of everything low in its quarter of the body. Fixed the same way.
+- **The Macarena.** Her front legs reached almost a radian and stretched out of her body; they now
+  lift just enough to read as arms and bend at the knee. She also turns her head towards you while
+  she dances, instead of staring past you.
+- **The sit and sleep being ignored** whenever the pointer was near her: a pose you ask for now
+  takes priority over her sniffing at the mouse.
+- **Commands that did nothing.** `/time`, `/date`, `/calc`, `/note`, `/notes`, `/forget`, `/remind`
+  and `/reminders` were not recognised and all answered "I don't know /…".
+- **A crash from `/calc`.** A sum with an unfinished bracket — `/calc (3 + 4` — threw an error Swift
+  cannot catch and quit the app. Sums are now worked out by her own small parser, which simply says
+  it is not a sum: no dividing by zero, no stray brackets, no absurdly long numbers.
+- **Return sending twice** in her window: the field and the Send button both answered the same key.
+- **"What am I looking at"** could lose the window title; the owning app is read properly now.
+- **A model that fails to load** left her invisible; she falls back to the cartoon cow.
+- **Command typing, lit up.** Typing a slash now shows what she has understood so far: the matching
+  commands are listed, the one you have typed in full is marked, and she says what Return will do.
+
+## Build 41 and before
+
+- **No sound from `/moo`.** The recorded moo that shipped with her was a corrupt file macOS refuses
+  to decode, so her real voice could never play. The file is gone and her moo is synthesized on the
+  Mac: her own, a deeper one, a calf's, and a very loud bass-boosted one if you ask for it.
+- **Silent for good** if the Mac had no audio output at the moment she first tried to moo; her voice
+  is tried again every time.
+- **`/moo` said "Muuuh!" even when nothing played.** It now only says so when the sound actually
+  went out, and otherwise tells you her voice is being kept down.
+- **The whole app could go quiet** when a wake or screen-lock message was missed and she thought the
+  Mac was still asleep; a command now wakes her first.
+- **Settings and the chat window** were the stock grey macOS form. They are cream cards on a wooden
+  sign now, with barn-red headings and a hay-coloured send button.
+- **Her commands did nothing while "Let her talk" was off.** A command you give on purpose always
+  does what it says, and answers in her bubble.

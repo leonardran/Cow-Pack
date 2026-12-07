@@ -101,6 +101,11 @@ creates the tag itself. A push to main publishes the first release, v1.0.0, once
 out yet, so the download link above works from the first push; after that it leaves main pushes
 alone. The download link above always points at the newest release.
 
+## What changed, and what was fixed
+
+- [RELEASES.md](RELEASES.md) — every version that has gone out and what changed in it.
+- [BUGS.md](BUGS.md) — every bug that has been found and fixed, with the build it went out in.
+
 ## Credits
 
 The USDZ models in `Cow Pack 🐄/Resources/models` were downloaded by the project owner from

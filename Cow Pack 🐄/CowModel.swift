@@ -733,6 +733,8 @@ final class CowModel {
     var gaitAmount: Float = 0
     /// How far the legs are folded under her by her pose: 0 standing, 1 lying down.
     var legFold: Float = 0
+    /// How far only her rear legs fold, for a dog-style sit: 0 standing, 1 sitting back on them.
+    var rearFold: Float = 0
     /// How much longer her stride is than usual: 1 for her amble, more for a trot. Both the swing
     /// of her legs and the distance she covers in one step are measured from it.
     var strideReach: Float = 1
@@ -812,10 +814,13 @@ final class CowModel {
             let sway = sin(carryClock * 3.1 + step * 1.9) * 0.14 * dangle
             let hangingKnee = (0.26 + sin(carryClock * 2.6 + step * 2.2) * 0.10) * dangle
             let dancing = index < legDance.count ? legDance[index] : 0
-            hipAngles[index] = angles.hip * (1 - folding) - 0.42 * folding + sway
+            // The rear legs fold on their own when she sits like a dog; the front ones stay put.
+            let rearShare: Float = index >= 2 ? min(1, max(0, rearFold)) : 0
+            let legShare = max(folding, rearShare)
+            hipAngles[index] = angles.hip * (1 - legShare) - 0.42 * legShare + sway
                 + (index < legDangle.count ? legDangle[index] : 0) * dangle
                 + dancing
-            kneeAngles[index] = angles.knee * (1 - folding) + 0.95 * folding + hangingKnee
+            kneeAngles[index] = angles.knee * (1 - legShare) + 0.95 * legShare + hangingKnee
                 + (index < legDance.count ? abs(legDance[index]) * 1.5 : 0)
         }
 
