@@ -306,7 +306,7 @@ final class PetSceneView: SCNView {
     /// She moos once, from the menu or a command, and says whether it was heard.
     @discardableResult
     func mooNow() -> Bool {
-        moo.moo()
+        moo.mooNow()
     }
 
     /// She dances on the spot for a few seconds.

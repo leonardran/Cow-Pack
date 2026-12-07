@@ -3,152 +3,186 @@
 //  Cow Pack 🐄
 //
 
-import AVFoundation
+import AppKit
 import Foundation
 
-/// The cow's moo, synthesized so the app needs no sound file: her own moo, a deeper one and a calf's,
-/// and a very loud bass-boosted one that is startling and only plays when it is asked for. A varispeed
-/// unit nudges every moo to a slightly different pitch, so it never sounds like the same sample twice.
+/// The cow's moo, made on the Mac so the app needs no sound file of its own: her own moo, a deeper one,
+/// a calf's, and a very loud bass-boosted one that only plays when it is asked for. Every voice is written
+/// in memory and played with NSSound, which a menu-bar pet can rely on even when an audio engine cannot
+/// start. Each moo is one of a few slightly different pitches, so it never sounds the same twice in a row.
 final class MooEngine {
 
-    private let engine = AVAudioEngine()
-    private let player = AVAudioPlayerNode()
-    private let varispeed = AVAudioUnitVarispeed()
-
-    private var running = false
-    private static let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)
-
-    /// Gentle enough to live with: quiet in the mix, and never startling. The bass-boosted voice is
-    /// not: it is as loud as the Mac can play.
+    /// Gentle enough to live with: quiet, and never startling. The bass-boosted voice is not: it is as
+    /// loud as the Mac can play.
     private let mixVolume: Float = 0.55
     private let loudVolume: Float = 1.0
 
-    var isMuted = false {
-        didSet {
-            if isMuted { player.stop() }
-        }
-    }
-
+    /// Her voice switched off: nothing is played at all.
+    var isMuted = false
     /// Whether she has more than one moo: a deep one and a calf's as well as her own.
     var extraVoices = true
     /// The very loud, bass-boosted moo.
     var loudMoo = false
 
-    private let own: AVAudioPCMBuffer?
-    private let deep: AVAudioPCMBuffer?
-    private let calf: AVAudioPCMBuffer?
-    private let bass: AVAudioPCMBuffer?
+    /// Every voice, one entry per pitch it is kept at.
+    private var own: [NSSound] = []
+    private var deep: [NSSound] = []
+    private var calf: [NSSound] = []
+    private var bass: [NSSound] = []
 
     init() {
-        let standard = MooEngine.format
-        own = MooEngine.makeVoice(format: standard,
-                                    base: 1_760, duration: 0.42, drive: 1,
-                                    partials: [(1.00, 0.70, 7.5), (2.41, 0.45, 9.5), (3.93, 0.28, 12.0),
-                                               (5.47, 0.16, 15.0), (7.10, 0.10, 18.0)])
-        deep = MooEngine.makeVoice(format: standard,
-                                     base: 880, duration: 0.60, drive: 1,
-                                     partials: [(1.00, 0.75, 5.5), (2.00, 0.40, 7.5),
-                                                (3.10, 0.22, 10.0), (4.60, 0.10, 13.0)])
-        calf = MooEngine.makeVoice(format: standard,
-                                     base: 2_380, duration: 0.34, drive: 1,
-                                     partials: [(1.00, 0.60, 9.0), (2.70, 0.35, 11.0), (4.20, 0.20, 14.0)],
-                                     vibrato: (rate: 17, depth: 0.020))
-        bass = MooEngine.makeVoice(format: standard,
-                                     base: 430, duration: 0.78, drive: 2.6,
-                                     partials: [(0.50, 0.55, 4.5), (1.00, 0.85, 5.5), (1.98, 0.55, 7.0),
-                                                (3.02, 0.28, 9.5), (5.10, 0.14, 13.0)],
-                                     vibrato: (rate: 4.5, depth: 0.006))
+        own = MooEngine.voices(named: "moo", pitches: [0.95, 1.0, 1.06],
+                                base: 1_760, duration: 0.42, drive: 1,
+                                partials: [(1.00, 0.70, 7.5), (2.41, 0.45, 9.5), (3.93, 0.28, 12.0),
+                                           (5.47, 0.16, 15.0), (7.10, 0.10, 18.0)])
+        deep = MooEngine.voices(named: "deep", pitches: [1.0],
+                                 base: 880, duration: 0.60, drive: 1,
+                                 partials: [(1.00, 0.75, 5.5), (2.00, 0.40, 7.5),
+                                            (3.10, 0.22, 10.0), (4.60, 0.10, 13.0)])
+        calf = MooEngine.voices(named: "calf", pitches: [1.0],
+                                 base: 2_380, duration: 0.34, drive: 1,
+                                 partials: [(1.00, 0.60, 9.0), (2.70, 0.35, 11.0), (4.20, 0.20, 14.0)],
+                                 vibrato: (rate: 17, depth: 0.020))
+        bass = MooEngine.voices(named: "loud", pitches: [1.0],
+                                 base: 430, duration: 0.78, drive: 2.6,
+                                 partials: [(0.50, 0.55, 4.5), (1.00, 0.85, 5.5), (1.98, 0.55, 7.0),
+                                            (3.02, 0.28, 9.5), (5.10, 0.14, 13.0)],
+                                 vibrato: (rate: 4.5, depth: 0.006))
     }
 
-    /// Plays one moo at a slightly random pitch, and says whether it was heard. A Mac with no audio
-    /// output, or her voice switched off, stays silent instead of falling over, and is tried again the
-    /// next time she is asked to moo.
+    /// Plays one moo, and says whether it was heard. Nothing here can fall over: a Mac with no sound
+    /// output simply stays silent and is tried again the next time she moos.
     @discardableResult
     func moo() -> Bool {
         guard !isMuted else { return false }
-
-        let voice: AVAudioPCMBuffer?
-        let pitch: ClosedRange<Float>
-        if loudMoo {
-            (voice, pitch) = (bass, 0.82...0.92)
-        } else if extraVoices {
-            switch Int.random(in: 0..<10) {
-            case 0...2: (voice, pitch) = (deep, 0.86...0.98)
-            case 3...4: (voice, pitch) = (calf, 0.96...1.10)
-            default: (voice, pitch) = (own, 0.92...1.08)
-            }
-        } else {
-            (voice, pitch) = (own, 0.92...1.08)
-        }
-
-        guard let voice, startIfNeeded() else { return false }
-        engine.mainMixerNode.outputVolume = loudMoo ? loudVolume : mixVolume
-        varispeed.rate = Float.random(in: pitch)
-        player.scheduleBuffer(voice, at: nil, options: .interrupts, completionHandler: nil)
-        if !player.isPlaying { player.play() }
-        return true
+        return speak(forced: false)
     }
 
-    private func startIfNeeded() -> Bool {
-        if running { return true }
-        guard let format = MooEngine.format else { return false }
+    /// Plays one moo whether her voice has been kept down or not, for a command or a menu that asks
+    /// for one on purpose.
+    @discardableResult
+    func mooNow() -> Bool {
+        guard isMuted else { return speak(forced: false) }
+        isMuted = false
+        let heard = speak(forced: true)
+        isMuted = heard
+        return heard
+    }
 
-        if engine.attachedNodes.isEmpty {
-            engine.attach(player)
-            engine.attach(varispeed)
-            engine.connect(player, to: varispeed, format: format)
-            engine.connect(varispeed, to: engine.mainMixerNode, format: format)
+    private func speak(forced: Bool) -> Bool {
+        let voice: [NSSound]
+        if loudMoo {
+            voice = bass
+        } else if extraVoices {
+            switch Int.random(in: 0..<10) {
+            case 0...2: voice = deep.isEmpty ? own : deep
+            case 3...4: voice = calf.isEmpty ? own : calf
+            default: voice = own
+            }
+        } else {
+            voice = own
         }
 
-        do {
-            try engine.start()
-            player.play()
-            running = true
-            return true
-        } catch {
-            // No audio output right now: stay silent, and try again on the next moo.
-            return false
+        guard let sound = voice.randomElement(), !voice.isEmpty else { return false }
+        sound.stop()
+        sound.volume = loudMoo ? loudVolume : mixVolume
+        sound.currentTime = 0
+        return sound.play()
+    }
+
+    // MARK: - Making a voice
+
+    /// Each voice, held in memory as a small sound of its own. There is no file to write, so there is
+    /// nothing that can quietly fail and leave her silent.
+    private static func voices(named name: String,
+                               pitches: [Double],
+                               base: Double,
+                               duration: Double,
+                               drive: Double,
+                               partials: [(ratio: Double, gain: Double, decay: Double)],
+                               vibrato: (rate: Double, depth: Double) = (0, 0)) -> [NSSound] {
+        var sounds: [NSSound] = []
+
+        for pitch in pitches {
+            guard let samples = samples(base: base * pitch, duration: duration, drive: drive,
+                                         partials: partials, vibrato: vibrato),
+                  let data = wave(samples: samples),
+                  let sound = NSSound(data: data)
+            else { continue }
+            sounds.append(sound)
         }
+        return sounds
     }
 
     /// One moo, from a handful of partials that each die away, with a drive that thickens it and a
-    /// vibrato that wobbles it.
-    static func makeVoice(format: AVAudioFormat?,
-                            base: Double,
-                            duration: Double,
-                            drive: Double,
-                            partials: [(ratio: Double, gain: Double, decay: Double)],
-                            vibrato: (rate: Double, depth: Double) = (0, 0)) -> AVAudioPCMBuffer? {
-        guard let format else { return nil }
+    /// vibrato that wobbles it. It is brought up to a comfortable level, so it is heard but is never
+    /// startling.
+    private static func samples(base: Double,
+                                duration: Double,
+                                drive: Double,
+                                partials: [(ratio: Double, gain: Double, decay: Double)],
+                                vibrato: (rate: Double, depth: Double)) -> [Float]? {
+        let sampleRate = 44_100.0
+        let count = Int(sampleRate * duration)
+        guard count > 100 else { return nil }
 
-        let sampleRate = format.sampleRate
-        let frameCount = AVAudioFrameCount(sampleRate * duration)
-        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount),
-              let channel = buffer.floatChannelData?[0] else { return nil }
-        buffer.frameLength = frameCount
-
+        var samples = [Float](repeating: 0, count: count)
         var peak = 0.0
-        var samples = [Float](repeating: 0, count: Int(frameCount))
-
-        for index in 0..<Int(frameCount) {
+        for index in 0..<count {
             let time = Double(index) / sampleRate
             let wobble = 1 + vibrato.depth * sin(2 * .pi * vibrato.rate * time)
             let attack = min(1, time / 0.006)
+            let release = min(1, (duration - time) / 0.05)
             var sample = 0.0
             for partial in partials {
                 let frequency = base * partial.ratio * wobble
                 sample += sin(2 * .pi * frequency * time) * partial.gain * exp(-time * partial.decay)
             }
-            sample = tanh(sample * drive) * attack
+            sample = tanh(sample * drive) * attack * release
             samples[index] = Float(sample)
             peak = max(peak, abs(sample))
         }
 
-        // Brought up to a comfortable level, so the moo is heard but is never startling.
         let scale = peak > 0.0001 ? 0.62 / peak : 0
         for index in samples.indices {
-            channel[index] = samples[index] * Float(scale)
+            samples[index] *= Float(scale)
         }
-        return buffer
+        return samples
+    }
+
+    /// The samples as a plain 16-bit mono sound file, which any Mac can play.
+    private static func wave(samples: [Float], sampleRate: UInt32 = 44_100) -> Data? {
+        guard !samples.isEmpty else { return nil }
+
+        var data = Data()
+        func append(_ text: String) { data.append(contentsOf: Array(text.utf8)) }
+        func append32(_ value: UInt32) {
+            var little = value.littleEndian
+            withUnsafeBytes(of: &little) { data.append(contentsOf: $0) }
+        }
+        func append16(_ value: UInt16) {
+            var little = value.littleEndian
+            withUnsafeBytes(of: &little) { data.append(contentsOf: $0) }
+        }
+
+        let bytes = UInt32(samples.count * 2)
+        append("RIFF")
+        append32(36 + bytes)
+        append("WAVE")
+        append("fmt ")
+        append32(16)
+        append16(1)                    // plain pulse-code modulation
+        append16(1)                    // one channel
+        append32(sampleRate)
+        append32(sampleRate * 2)       // bytes a second
+        append16(2)                    // bytes a sample
+        append16(16)                   // bits a sample
+        append("data")
+        append32(bytes)
+        for sample in samples {
+            let value = Int16(max(-1, min(1, sample)) * 32_767)
+            append16(UInt16(bitPattern: value))
+        }
+        return data
     }
 }
