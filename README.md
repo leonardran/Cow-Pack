@@ -89,7 +89,7 @@ copy can rebuild itself from the same script. `COW_OUTPUT_PATH="…"` builds som
 ## Releases
 
 The [Release workflow](.github/workflows/release.yml) builds the app for both Macs, puts it in
-`Cow-Pack.dmg` and publishes it on GitHub:
+`Cow-Pack.dmg` and publishes it on GitHub. A tag is the usual way:
 
 ```sh
 git tag v1.0.0
@@ -97,7 +97,9 @@ git push origin v1.0.0
 ```
 
 It can also be started by hand from the **Actions** tab, with the version to release, and it
-creates the tag itself. The download link above always points at the newest release.
+creates the tag itself. A push to main publishes the first release, v1.0.0, once, if it is not
+out yet, so the download link above works from the first push; after that it leaves main pushes
+alone. The download link above always points at the newest release.
 
 ## Credits
 
