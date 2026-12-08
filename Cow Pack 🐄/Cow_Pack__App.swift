@@ -70,12 +70,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panel.isMovableByWindowBackground = false
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        // She stays off a full-screen app's desktop and comes back when it shrinks again, which
+        // is what leaving out .fullScreenAuxiliary does: her panel joins every ordinary space but
+        // not the one an app has taken over.
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         panel.contentView = view
         panel.orderFrontRegardless()
         petPanel = panel
         petView = view
         view.onTalk = { [weak self] in self?.openTalk() }
+        view.onMenu = { [weak self] point in self?.openMenu(at: point) }
         view.onWoke = { [weak self] in self?.greet() }
     }
 
@@ -140,6 +144,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         item.menu = menu
         statusItem = item
+    }
+
+    /// Her menu where she stands, from a right-click or a control-click on her.
+    private func openMenu(at point: NSPoint) {
+        guard let menu = statusItem?.menu else { return }
+        menu.popUp(positioning: nil, at: point, in: nil)
     }
 
     /// One piece of the interface, in the language chosen for her.
@@ -332,6 +342,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private static let greetingDate = "lastGreeting"
+    /// The day she arrived, and the last birthday she was given.
+    private static let arrivedDate = "cowArrived"
+    private static let birthdayDate = "cowLastBirthday"
 
     /// A greeting that fits the hour, from her brain when she has one and from her own lines when
     /// she has not.
@@ -346,9 +359,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard settings.talkingEnabled else { return }
         let hour = Calendar.current.component(.hour, from: now)
         let dutch = settings.speaksDutch
-        let own = CowChatter.greeting(dutch: dutch, hour: hour, name: settings.name)
 
+        // Her birthday comes before the greeting: a bale, a moo, and a word about the day.
+        if celebrateBirthdayIfDue(now: now, dutch: dutch) { return }
+
+        let own = CowChatter.greeting(dutch: dutch, hour: hour, name: settings.name)
         petView?.say(own)
+    }
+
+    /// Once a year, on the day she first arrived: hay, a moo and a line of her own.
+    private func celebrateBirthdayIfDue(now: Date, dutch: Bool) -> Bool {
+        let defaults = UserDefaults.standard
+        if defaults.object(forKey: Self.arrivedDate) == nil {
+            defaults.set(now, forKey: Self.arrivedDate)
+            return false
+        }
+        guard let arrived = defaults.object(forKey: Self.arrivedDate) as? Date else { return false }
+
+        let calendar = Calendar.current
+        guard let thisYear = calendar.date(bySettingHour: 12, minute: 0, second: 0,
+                                           of: now) else { return false }
+        let month = calendar.component(.month, from: arrived)
+        let day = calendar.component(.day, from: arrived)
+        guard calendar.component(.month, from: thisYear) == month,
+              calendar.component(.day, from: thisYear) == day
+        else { return false }
+
+        // Only once a year: the last birthday is remembered, and the day it fell on is enough.
+        if let last = defaults.object(forKey: Self.birthdayDate) as? Date,
+           calendar.isDate(last, equalTo: now, toGranularity: .year) {
+            return false
+        }
+        defaults.set(now, forKey: Self.birthdayDate)
+
+        petView?.dropHay()
+        petView?.mooNow()
+        petView?.say(CowChatter.birthdayLine(dutch: dutch, name: settings.name,
+                                            years: calendar.component(.year, from: now)
+                                                - calendar.component(.year, from: arrived)))
+        return true
     }
 
     // MARK: - Talking to her
@@ -360,6 +409,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                   name: { [weak self] in self?.settings.name ?? "" },
                                   dutch: { [weak self] in self?.settings.speaksDutch ?? false })
             model.onSay = { [weak self] text in self?.petView?.say(text) }
+            model.onCalled = { [weak self] in self?.petView?.comeToPointer() }
             model.onCommand = { [weak self] command in self?.run(command) ?? "I can't do that just now." }
             model.onCommandSaid = { [weak self] text in self?.petView?.reply(text) }
             model.onReminder = { [weak self] minutes, text in

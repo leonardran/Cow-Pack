@@ -15,59 +15,62 @@ pull request.
 
 ## Next up
 
-- [x] **Sitting like a dog** — her rear legs fold under her and her rump drops onto the desktop,
+- [x] **Sitting like a dog** — her rear legs fold under her and her rump drops onto the desktop, (built, not yet a release)
   while her front legs stay straight and hold her up in front. (build 42)
-- [x] **A farm look for her windows** — cream cards, barn-red headings and hay-coloured rows in
+- [x] **A farm look for her windows** — cream cards, barn-red headings and hay-coloured rows in (built, not yet a release)
   the settings and in her chat. (build 42)
-- [x] **Slash suggestions as you type** — only the commands that match what you have typed, with
+- [x] **Slash suggestions as you type** — only the commands that match what you have typed, with (built, not yet a release)
   the one you have typed in full lit up. (build 42)
-- [x] **A calf** — a smaller cow who trots after her mother about the desktop, keeps a step
+- [x] **A calf** — a smaller cow who trots after her mother about the desktop, keeps a step (built, not yet a release)
   behind her and moos higher. (built, not yet a release)
 - [x] **A bell on a collar** — a small ring as she walks, a louder one when she trots. (built, not yet a release)
-- [x] **Her own scale** — one slider from a calf on the desktop to a cow half the screen high,
+- [x] **Her own scale** — one slider from a calf on the desktop to a cow half the screen high, (built, not yet a release)
   with Tiny, Small, Normal, Large and Huge kept as quick stops. (built, not yet a release)
-- [x] **Tests** for her commands and her lines, so a change to either is caught before a release.
+- [x] **Tests** for her commands and her lines, so a change to either is caught before a release (built, not yet a release).
   Run with Tests/run-tests.sh; the release stops if one fails. (built, not yet a release)
 - [x] **Her settings in Nederlands**, for the half of her that already answers in Dutch. (build 51)
 
 ## Her walk and her world
 
-- [ ] **A trot that stays a trot** — she keeps it up until she reaches the hay or the mouse,
-  instead of settling back into her amble halfway.
-- [ ] **Following you** — a setting that has her walk a little behind the mouse, never under it.
-- [ ] **The edge of the screen** — she turns away from the sides and the menu bar rather than
-  walking into them, and finds her way round the Dock.
-- [ ] **Her own patch of the desktop** — a setting that keeps her off a chosen part of the screen,
-  so she never covers a corner of it.
-- [ ] **Where she stands** — she is where you left her at the next launch, rather than starting in
-  the middle of the screen.
-- [ ] **Her way home** — when she is dragged far away and let go, she walks back to where she
-  started from.
-- [ ] **A nap in the corner** — she finds a quiet corner and lies down when she has been out for a
-  long while.
+- [x] **A trot that stays a trot** — she keeps it up until she reaches the hay or the mouse,
+  instead of settling back into her amble halfway. (built, not yet a release)
+- [x] **Following you** — a setting that has her walk a little behind the mouse, never under it.
+  (built, not yet a release)
+- [x] **The edge of the screen** — she turns away from the sides and the menu bar rather than
+  walking into them, and finds her way round the Dock. (built, not yet a release)
+- [x] **Her own patch of the desktop** — a setting that keeps her off a chosen part of the screen,
+  so she never covers a corner of it. (built, not yet a release)
+- [x] **Where she stands** — she is where you left her at the next launch, rather than starting in
+  the middle of the screen. (built, not yet a release)
+- [x] **Her way home** — when she is dragged far away and let go, she walks back to where she
+  started from. (built, not yet a release)
+- [x] **A nap in the corner** — she finds a quiet corner and lies down when she has been out for a
+  long while. (built, not yet a release)
 - [ ] **A herd** — two or three cows that wander apart, meet again, and go to the hay together.
 - [ ] **A herd for a big screen** — one cow on each display, or a single cow who walks from one
   screen onto the next.
-- [ ] **A slow morning and a quick evening** — her amble slower when you wake, quicker before the
-  Mac sleeps.
-- [ ] **Jumping over the hay** — when a bale lands in her way, she steps over it rather than
-  through it.
-- [ ] **Out of the way of a full screen** — she waits on another desktop while an app is full
-  screen, and comes back when it shrinks again.
+- [x] **A slow morning and a quick evening** — her amble slower when you wake, quicker before the
+  Mac sleeps. (built, not yet a release)
+- [x] **Jumping over the hay** — when a bale lands in her way, she steps over it rather than
+  through it. (built, not yet a release)
+- [x] **Out of the way of a full screen** — she waits on another desktop while an app is full
+  screen, and comes back when it shrinks again. (built, not yet a release)
 
 ## Her things
 
 - [ ] **A ball to throw** — drop a ball on the desktop and she brings it back to where it fell from.
 - [ ] **A bucket of water** — put it down and she drinks from it, a gulp at a time.
 - [ ] **A treat of grain** — a handful she likes better than hay, and comes over for twice as fast.
-- [ ] **Calling her by name** — typing her name in her window brings her over, without `/come`.
-- [ ] **A little mood** — pleased after she has been fed, sleepy late at night, and her lines, her
-  walk and her ears follow the mood.
-- [ ] **Her birthday** — once a year: a bale, a moo, and a line about the day she arrived.
-- [ ] **A click turns her head** — she looks at you before she answers, rather than talking on past
-  you.
-- [ ] **Her menu on a right-click** — Control-click (or a right-click) on her opens her menu where
-  she stands, without a trip to the menu bar.
+- [x] **Calling her by name** — typing her name in her window brings her over, without `/come`.
+  (built, not yet a release)
+- [x] **A little mood** — pleased after she has been fed, sleepy late at night, and her lines, her
+  walk and her ears follow the mood. (built, not yet a release)
+- [x] **Her birthday** — once a year: a bale, a moo, and a line about the day she arrived.
+  (built, not yet a release)
+- [x] **A click turns her head** — she looks at you before she answers, rather than talking on past
+  you. (built, not yet a release)
+- [x] **Her menu on a right-click** — Control-click (or a right-click) on her opens her menu where
+  she stands, without a trip to the menu bar. (built, not yet a release)
 - [ ] **She remembers who petted her** — her next line greets you by the name she was given.
 
 ## Her look
@@ -248,7 +251,7 @@ pull request.
 - [ ] **A build on every push** — the workflow builds her on each push to main, so a broken
   build is caught before a release, without publishing anything.
 - [ ] **A nightly build** — one download from the day's main, for anyone who wants the newest.
-- [x] **The release notes and the version list, written by the release** — from the top of
+- [x] **The release notes and the version list, written by the release** — from the top of (built, not yet a release)
   BUGS.md, so the release page says what changed. (in the workflow, not yet a release)
 - [ ] **A link on every release page** — the download, what it needs, and how the first open
   goes, in the notes themselves.

@@ -167,6 +167,39 @@ check(CowSize.scale(from: "9") == CowSize.largest, "a size above the largest is 
 check(CowSize.quickStop(near: 1.0)?.id == "normal", "the Normal stop is not found at its own size")
 check(CowSize.quickStop(near: 0.7) == nil, "a size between the stops is taken for one")
 
+// MARK: - Her world: the corner she keeps off, her pace by the hour, and her napping corner
+
+let cornerArea = CowWanderer.Area(minX: -10, maxX: 10, minZ: -5, maxZ: 5)
+let keepOff = CowWanderer.Area(minX: 4, maxX: 10, minZ: -5, maxZ: -2)
+
+let pushed = CowWanderer.outside(keepOff, 6, -4)
+check(pushed.x == 6, "a spot pushed out of the corner is moved along the wrong axis")
+check(pushed.z == -5, "a spot inside the kept-off corner is not pushed to its nearest edge")
+check(CowWanderer.outside(keepOff, 0, 0) == (0, 0), "a spot well outside the corner is moved")
+check(CowWanderer.outside(keepOff, 6, 0) == (6, 0), "a spot past the corner is moved")
+
+check(CowWanderer.walkSpeed(forHour: 2) > CowWanderer.walkSpeed(forHour: 8),
+      "she is not slower in the morning than in the small hours")
+check(CowWanderer.walkSpeed(forHour: 8) < CowWanderer.walkSpeed(forHour: 14),
+      "her morning amble is not slower than the middle of the day")
+check(CowWanderer.walkSpeed(forHour: 22) > CowWanderer.walkSpeed(forHour: 14),
+      "her evening walk is not quicker than the afternoon")
+check(CowWanderer.walkSpeed(forHour: 22) >= CowWanderer.walkSpeed(forHour: 2),
+      "the evening is not the quickest hour of her day")
+
+let quietCorner = CowWanderer.corner(of: cornerArea)
+check(abs(quietCorner.x) == 10, "her napping corner is not at the edge of her part of the desktop")
+check(abs(quietCorner.z) == 5, "her napping corner is not at the edge of her part of the desktop")
+
+// MARK: - Calling her by name
+
+check(CowHelper.isCalling("Bella", name: "Bella"), "her name on its own is not a call")
+check(CowHelper.isCalling("come here, Bella!", name: "Bella"), "her name in a sentence is not a call")
+check(CowHelper.isCalling("BELLA where are you", name: "Bella"), "her name in capitals is not a call")
+check(!CowHelper.isCalling("bell", name: "Bella"), "part of her name is taken for a call")
+check(!CowHelper.isCalling("Bella", name: "Ann"), "someone else's name is taken for a call")
+check(!CowHelper.isCalling("Bella", name: ""), "an empty name calls her over")
+
 // MARK: - Result
 
 print("\(passes) checks passed")

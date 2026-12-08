@@ -48,6 +48,9 @@ final class CowSettings {
         static let mooStyle = "mooStyle"
         static let calf = "calfEnabled"
         static let voice = "voiceEnabled"
+        static let keepOffCorner = "keepOffCorner"
+        static let rememberSpot = "rememberSpot"
+        static let followPointer = "followPointer"
     }
 
     private let defaults: UserDefaults
@@ -101,6 +104,21 @@ final class CowSettings {
     /// Which kind of moo she has: a real one, or a funny one.
     var mooStyle: String {
         didSet { guard mooStyle != oldValue else { return }; save(mooStyle, Key.mooStyle); onChange?() }
+    }
+
+    /// Whether she keeps off one corner of the desktop, so it is never covered.
+    var keepOffCorner: Bool {
+        didSet { guard keepOffCorner != oldValue else { return }; save(keepOffCorner, Key.keepOffCorner); onChange?() }
+    }
+
+    /// Whether she starts where she was left, rather than in the middle of the screen.
+    var rememberSpot: Bool {
+        didSet { guard rememberSpot != oldValue else { return }; save(rememberSpot, Key.rememberSpot); onChange?() }
+    }
+
+    /// Whether she walks after the mouse, keeping a little way behind it.
+    var followPointer: Bool {
+        didSet { guard followPointer != oldValue else { return }; save(followPointer, Key.followPointer); onChange?() }
     }
 
     /// Whether she may talk at all: her window, her bubbles and her questions.
@@ -160,6 +178,9 @@ final class CowSettings {
         shadowEnabled = defaults.object(forKey: Key.shadow) as? Bool ?? false
         calfEnabled = defaults.object(forKey: Key.calf) as? Bool ?? false
         voiceEnabled = defaults.object(forKey: Key.voice) as? Bool ?? true
+        keepOffCorner = defaults.object(forKey: Key.keepOffCorner) as? Bool ?? false
+        rememberSpot = defaults.object(forKey: Key.rememberSpot) as? Bool ?? true
+        followPointer = defaults.object(forKey: Key.followPointer) as? Bool ?? false
         language = defaults.string(forKey: Key.language) ?? Language.automatic.rawValue
         talkingEnabled = defaults.object(forKey: Key.talking) as? Bool ?? true
         extraVoices = defaults.object(forKey: Key.extraVoices) as? Bool ?? true

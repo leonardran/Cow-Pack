@@ -285,4 +285,12 @@ final class CowHelper {
         if what.isEmpty { what = "time's up" }
         return (minutes, what)
     }
+
+    /// True when what you typed is calling her: her name, anywhere in the sentence.
+    static func isCalling(_ text: String, name: String) -> Bool {
+        let wanted = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard wanted.count >= 2 else { return false }
+        let words = text.lowercased().split { !$0.isLetter && !$0.isNumber }
+        return words.contains { $0 == wanted }
+    }
 }

@@ -8,6 +8,34 @@ The build number in the menu bar — *Cow Pack 1.0 (build 46)* — tells you whi
 
 ## Not yet in a release
 
+- **The bell made no sound.** A bell on her collar had been added but never rung: the view read
+  a stride phase that the wanderer never gave it, so every hoof came down in silence. It has its own
+  brass ring now, made in memory like her moo, quiet at a walk and brighter at a trot, and it goes
+  quiet when her moo is turned off.
+- **The setting for a corner and a spot did nothing.** "She keeps off one corner" and "She starts where
+  you left her" were saved, but the view never passed them on: she knew nothing about either of them.
+  Both are handed to her now, and she starts where she was left and keeps her corner clear.
+- **A trot that gave up halfway.** Her trot was tied to the spot you called her to, so once the call ran
+  out she dropped back into an amble with half the distance still to go, and hay was walked to at her
+  amble however far away it was. Her pose follows the pace she is actually keeping now, and a bale a long
+  way off is trotted over to.
+- **A full-screen app put her on top of it.** She floated over every full-screen app, where she covered
+  the one thing you had asked to see. Her panel no longer joins a full-screen app's desktop: she waits on
+  the one she was on and comes back when it shrinks again.
+- **A bale in her way was walked through.** Hay that landed in front of her was something she walked
+  straight through, up to her shoulders in it. She steps over one in her way now, unless it is the bale she
+  has come over to eat.
+- **Nothing called her by name.** Typing her name in her window was a greeting like any other, so she stayed
+  where she was. Her name anywhere in a sentence is a call now: she comes over, without `/come`.
+- **She talked on past you.** She said what she had to say looking wherever her head happened to be. Her head
+  comes round to the mouse first now, and stays with you while she talks.
+- **Her menu was only in the menu bar.** Right-clicking her on the desktop did nothing at all. A
+  right-click, or a control-click, on her now opens her own menu where she stands.
+- **No mood of her own.** She was the same cow fed or late at night. She is pleased for a minute after a
+  bale, sleepy from ten at night, and her walk, her ears and a line of her own follow which it is.
+- **No birthday.** The day she first arrived on the desktop went by like any other. It now brings a bale,
+  a moo and a line of her own, once a year and no more.
+
 - **A bell rang with every step.** A brass bell had been hung on her collar and rang once for each
   hoof that came down — a bright, metallic ring over a quiet desktop, and not her voice at all. It is
   gone: her moo is the only sound she makes as she goes about.

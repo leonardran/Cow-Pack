@@ -25,6 +25,19 @@ final class PetSceneView: SCNView {
     /// What she says is read out in the Mac's own voice, when her settings ask for it.
     private let voice = CowVoice()
     private var mooCountdown: Float = Float.random(in: 6...16)
+    /// The bell on her collar, which rings once for every hoof that comes down.
+    private let bell = BellEngine()
+    /// How far through a step she was the last time the bell was looked at, to hear the wrap.
+    private var bellGait: Float = 0
+    /// Where she was left, under the names it is kept in between launches.
+    private static let spotX = "cowSpotX"
+    private static let spotZ = "cowSpotZ"
+    /// Counts ticks between saving her spot, so it is not written thirty times a second.
+    private var savedSpotTicks = 0
+    /// Whether she has been put where she belongs for this launch, once her area is known.
+    private var didPlaceHer = false
+    /// The mood she was in the last time it was looked at, so a change can be said out loud.
+    private var lastMood: CowWanderer.Mood = .plain
     private var settings: CowSettings?
     private var appliedScale: CGFloat = 0
     private var appliedModel = CowVariant.cow.id
@@ -49,6 +62,8 @@ final class PetSceneView: SCNView {
     var onTalk: (() -> Void)?
     /// Called a moment after she wakes, so she can wish you good morning.
     var onWoke: (() -> Void)?
+    /// Called with a point on the screen when her menu is asked for where she stands.
+    var onMenu: ((NSPoint) -> Void)?
 
     init(frame: NSRect, petScene: PetScene) {
         self.petScene = petScene
@@ -177,11 +192,14 @@ final class PetSceneView: SCNView {
         wanderer.update(delta: delta)
         calf?.update(delta: delta, mother: wanderer)
         updateMoo(delta: delta)
+        updateBell()
+        updateMood()
         updateShadow()
         updateHay(delta: delta)
         updateQuestions(delta: delta)
         updateClickThrough()
         updateFrameRate()
+        saveHerSpot()
     }
 
     /// The mouse on the desktop, so the cow can notice it and turn her head towards it.
@@ -266,6 +284,11 @@ final class PetSceneView: SCNView {
                 targetBale = nil
                 wanderer.foodGone()
             }
+        }
+
+        // Where the bales are lying, so she can step over any that lands in her way.
+        wanderer.bales = petScene.hay.resting.map {
+            (Float($0.node.position.x), Float($0.node.position.z))
         }
 
         // With nothing in front of her, she makes for the closest bale that has landed.
@@ -364,6 +387,55 @@ final class PetSceneView: SCNView {
         voice.say(text)
     }
 
+    /// Starts her where she was left, and keeps her off a corner if the settings ask for one.
+    private func placeHerForTheDay() {
+        guard let settings else { return }
+        if settings.rememberSpot {
+            let defaults = UserDefaults.standard
+            if defaults.object(forKey: Self.spotX) != nil {
+                wanderer.start(at: (Float(defaults.double(forKey: Self.spotX)),
+                                    Float(defaults.double(forKey: Self.spotZ))))
+            }
+        }
+        applyKeepOff(settings)
+        applyHourlyPace()
+    }
+
+    /// Her own patch of the desktop: a corner she keeps off, when the settings ask for one.
+    private func applyKeepOff(_ settings: CowSettings) {
+        guard settings.keepOffCorner else {
+            wanderer.keepOut = nil
+            return
+        }
+        let area = wanderer.area
+        let width = (area.maxX - area.minX) * 0.32
+        let depth = (area.maxZ - area.minZ) * 0.32
+        // The bottom right corner, where the Dock and its icons are.
+        wanderer.keepOut = CowWanderer.Area(minX: area.maxX - width, maxX: area.maxX,
+                                            minZ: area.minZ, maxZ: area.minZ + depth)
+    }
+
+    /// Slower in the morning, quicker in the evening.
+    private func applyHourlyPace() {
+        let hour = Calendar.current.component(.hour, from: Date())
+        wanderer.hour = hour
+        calf?.wanderer.hour = hour
+        wanderer.walkSpeed = CowWanderer.walkSpeed(forHour: hour)
+    }
+
+    /// Saves where she is standing, now and then, so she starts there next time, and keeps her
+    /// amble in step with the hour as the day goes on.
+    private func saveHerSpot() {
+        savedSpotTicks += 1
+        guard savedSpotTicks % 90 == 0 else { return }
+        applyHourlyPace()
+        guard !isDraggingCow else { return }
+        let spot = wanderer.spot
+        let defaults = UserDefaults.standard
+        defaults.set(Double(spot.x), forKey: Self.spotX)
+        defaults.set(Double(spot.z), forKey: Self.spotZ)
+    }
+
     /// Follows the settings: a new size only when it actually changed.
     func apply(settings: CowSettings) {
         self.settings = settings
@@ -383,6 +455,9 @@ final class PetSceneView: SCNView {
 
         petScene.cow.setModelNudge(turnDegrees: Double(settings.modelTurn), scale: CGFloat(settings.modelScale))
         petScene.cow.setName(settings.name)
+        applyKeepOff(settings)
+        applyHourlyPace()
+        wanderer.followsPointer = settings.followPointer
         calf?.model.setModelNudge(turnDegrees: Double(settings.modelTurn), scale: CGFloat(settings.modelScale))
         calf?.setMotherScale(settings.sizeScale * CGFloat(settings.modelScale))
         moo.isMuted = !settings.mooEnabled
@@ -444,6 +519,31 @@ final class PetSceneView: SCNView {
         calf.isMuted = !(settings?.mooEnabled ?? true)
         self.calf = calf
         updateShadow()
+    }
+
+    /// Her mood, which her walk and her ears already follow, said out loud when it changes.
+    private func updateMood() {
+        let mood = wanderer.mood
+        guard mood != lastMood else { return }
+        lastMood = mood
+        // Pleased after a bale and sleepy late at night are worth a word; back to her usual self
+        // is not, or she would say it every time she stopped being pleased.
+        guard mood != .plain else { return }
+        say(CowChatter.moodLine(mood, dutch: settings?.speaksDutch ?? false,
+                                name: settings?.name ?? ""))
+    }
+
+    /// The bell on her collar: one ring for every hoof that comes down, quiet at a walk and
+    /// brighter at a trot, and silent when her moo is turned off.
+    private func updateBell() {
+        bell.isMuted = !(settings?.mooEnabled ?? true)
+        let phase = wanderer.stridePhase
+        let trotting = wanderer.isTrotting && wanderer.isMoving
+        // A hoof only comes down while she is actually stepping, so a still cow is a silent one.
+        if wanderer.isMoving {
+            bell.footfall(phase: phase, previous: bellGait, trotting: trotting)
+        }
+        bellGait = phase
     }
 
     /// A moo now and then, which is what a cow does: more often when she is walking about, less
@@ -629,6 +729,10 @@ final class PetSceneView: SCNView {
 
         wanderer.area = CowWanderer.Area(minX: Float(minX), maxX: Float(maxX),
                                         minZ: Float(minZ), maxZ: Float(maxZ))
+        if !didPlaceHer {
+            didPlaceHer = true
+            placeHerForTheDay()
+        }
         return true
     }
 
@@ -638,8 +742,33 @@ final class PetSceneView: SCNView {
         true
     }
 
+    /// Control-click on her is a right-click, and both open her menu where she stands.
+    override func rightMouseDown(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        guard isOverCow(point) else {
+            super.rightMouseDown(with: event)
+            return
+        }
+        openMenu(with: event)
+    }
+
+    /// Her menu, put up at the mouse rather than up in the menu bar.
+    private func openMenu(with event: NSEvent) {
+        guard let window, isCowVisible else { return }
+        let onScreen = window.convertPoint(toScreen: event.locationInWindow)
+        // The menu takes the mouse, so the window has to let the press through to it.
+        window.ignoresMouseEvents = false
+        onMenu?(onScreen)
+    }
+
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
+
+        // Control-click is the other way of asking for her menu.
+        if event.modifierFlags.contains(.control), isOverCow(point) {
+            openMenu(with: event)
+            return
+        }
 
         // Any bale of hay can be picked up and put down somewhere else.
         if let bale = bale(at: point), let ground = groundPoint(at: point) {

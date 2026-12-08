@@ -23,6 +23,11 @@ xcrun swiftc -O -swift-version 5 -sdk "$SDK" -target "$TARGET" \
     "$SOURCES/CowSettings.swift" \
     "$SOURCES/CowVariant.swift" \
     "$SOURCES/Moo.swift" \
+    "$SOURCES/CowModel.swift" \
+    "$SOURCES/CowTextures.swift" \
+    "$SOURCES/CowWanderer.swift" \
+    "$SOURCES/HayBale.swift" \
+    "$SOURCES/HayField.swift" \
     Tests/main.swift
 
 "$OUT"

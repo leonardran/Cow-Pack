@@ -152,6 +152,8 @@ final class TalkModel: ObservableObject {
     var onCommandSaid: ((String) -> Void)?
     /// Sets a reminder asked for in a sentence, and says so.
     var onReminder: ((Double, String) -> String)?
+    /// Saying her name in her window is a call: she comes over without being asked to.
+    var onCalled: (() -> Void)?
 
     private let brain: CowTalk
     private let name: () -> String
@@ -208,6 +210,11 @@ final class TalkModel: ObservableObject {
         !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// True when what you typed is calling her: her name, anywhere in the sentence.
+    static func isCalling(_ message: String, name: String) -> Bool {
+        CowHelper.isCalling(message, name: name)
+    }
+
     func send() {
         send(draft)
     }
@@ -218,6 +225,11 @@ final class TalkModel: ObservableObject {
 
         draft = ""
         lines.append(CowTalk.Line(fromHer: false, text: message))
+
+        // Saying her name is a call, wherever it comes in the sentence.
+        if Self.isCalling(message, name: name()) {
+            onCalled?()
+        }
 
         // A reminder sentence is set on the spot, and a command is done rather than answered.
         if let reminder = CowHelper.parseReminder(message), CowCommand.parse(message) == nil {

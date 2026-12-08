@@ -72,6 +72,11 @@ final class CowWanderer {
     /// True while the cow is walking along its route.
     var isMoving: Bool { !isDragging && speed > 0.2 }
 
+    /// How far through a step she is, from 0 to 1, which is when a hoof comes down.
+    var stridePhase: Float { gait }
+    /// True while she is in a trot rather than her usual amble, which rings the bell louder.
+    var isTrotting: Bool { trotAmount > 0.5 }
+
     /// How far off the ground the cow is: 0 walking, 1 held up in the air.
     private(set) var lift: Float = 0
     /// What it is doing right now, when it is not walking.
@@ -162,6 +167,38 @@ final class CowWanderer {
     /// Where the mouse is on the desktop, in scene units, set by the view every frame.
     var pointer: (x: Float, z: Float)?
 
+    /// How she feels, which her walk, her ears and her lines follow.
+    enum Mood {
+        /// Her usual self.
+        case plain
+        /// Fed, and pleased about it: a little spring in her step and her ears up.
+        case pleased
+        /// Late at night: slower on her legs and her ears half down.
+        case sleepy
+    }
+
+    /// The hour of the day, given by the view, so she is sleepy late at night.
+    var hour = 12
+    /// How long she stays pleased after a bale of hay, in seconds.
+    private var pleasedRemaining: Float = 0
+
+    /// How she feels right now.
+    var mood: Mood {
+        if pleasedRemaining > 0 { return .pleased }
+        if hour >= 22 || hour < 6 { return .sleepy }
+        return .plain
+    }
+
+    /// The bales lying on the desktop, so she can step over one that lands in her way.
+    var bales: [(x: Float, z: Float)] = []
+    /// A short wait after a hop, so she does not bounce along a row of them.
+    private var hayHopCooldown: Float = 0
+
+    /// Whether she walks after the mouse, keeping a little way behind it and never on top of it.
+    var followsPointer = false
+    /// How far behind the mouse she stops, in scene units.
+    var pointerFollowDistance: Float = 1.7
+
     /// Her mother, when she is the calf following her: she keeps a little way behind, walks
     /// after her when she slips behind, trots when she is far, and stands beside her when she
     /// has caught up.
@@ -193,6 +230,8 @@ final class CowWanderer {
     /// How long she still holds up what she is saying, and how much of that shows in her head.
     private var talkRemaining: Float = 0
     private var talkAmount: Float = 0
+    /// How long she keeps her head turned towards you after you have spoken to her.
+    private var talkLook: Float = 0
     /// Where a bale of hay is that she is going to eat, how long is left of the bite she is
     /// chewing, and how much of the bale she has eaten so far.
     private var foodPoint: (x: Float, z: Float)?
@@ -318,6 +357,8 @@ final class CowWanderer {
 
         // What she is saying fades in and out with the bubble over her head.
         talkRemaining = max(0, talkRemaining - delta)
+        talkLook = max(0, talkLook - delta)
+        pleasedRemaining = max(0, pleasedRemaining - delta)
         talkAmount += ((talkRemaining > 0 ? 1 : 0) - talkAmount) * min(1, delta * 6)
         eatAmount += ((isEating ? 1 : 0) - eatAmount) * min(1, delta * 5)
         // How long she has been up and about, for the nap she takes in the corner after a while.
@@ -531,7 +572,9 @@ final class CowWanderer {
             let distance = (dx * dx + dz * dz).squareRoot()
             if distance > 0.55 {
                 let facing = steer(towards: atan2(dx, dz), delta: delta)
-                goalSpeed = walkSpeed * max(0, facing) * min(1, distance / 0.6)
+                // Hay a long way off: she trots over to it rather than ambling the whole way.
+                let pace = distance > 2.5 ? trotSpeed * 0.85 : walkSpeed
+                goalSpeed = pace * max(0, facing) * min(1, distance / 0.6)
                 isEating = false
             } else {
                 // Standing over it, taking one bite after another. The mouthful comes away as she
@@ -550,6 +593,8 @@ final class CowWanderer {
                 if bitesDone >= Int(Self.bitesPerBale) {
                     foodPoint = nil
                     isEating = false
+                    // A bale eaten: she is pleased with herself for a while after.
+                    pleasedRemaining = 60
                     walksNext = true
                     restRemaining = 0.6
                 }
@@ -564,6 +609,23 @@ final class CowWanderer {
         } else if strokeLevel > 0.15 {
             // Being petted: she stands still and lets the hand move over her.
             goalSpeed = 0
+        } else if followsPointer, let pointer {
+            // Walking after the mouse: a little way behind it, and never underneath it.
+            let dx = pointer.x - x
+            let dz = pointer.z - z
+            let distance = (dx * dx + dz * dz).squareRoot()
+            if distance > pointerFollowDistance {
+                let facing = steer(towards: atan2(dx, dz), delta: delta)
+                let pace = distance > 3.5 ? trotSpeed * 0.9 : walkSpeed
+                goalSpeed = pace * max(0, facing) * min(1, (distance - pointerFollowDistance) / 0.5)
+            } else {
+                // Close enough: she stops and stands by the mouse instead of crowding it.
+                goalSpeed = 0
+            }
+            idle = nil
+            idleRemaining = 0
+            idleIsCommanded = false
+            route.removeAll()
         } else if let mother = follow {
             // The calf keeps a little way behind her mother: she walks after her when she
             // slips behind, trots when she is far, and stands beside her when she has caught up.
@@ -684,6 +746,26 @@ final class CowWanderer {
             }
         }
 
+        // Sleepy, she is a little slower on her legs; fed, she steps out.
+        goalSpeed *= mood == .sleepy ? 0.88 : 1
+
+        // A bale that lands in her way is stepped over, not walked through.
+        hayHopCooldown = max(0, hayHopCooldown - delta)
+        if speed > 0.35, hayHopCooldown == 0, !isEating {
+            for bale in bales {
+                let dx = bale.x - x
+                let dz = bale.z - z
+                guard (dx * dx + dz * dz).squareRoot() < 0.62 else { continue }
+                // The one she has come over to eat is not jumped over: she stops at it.
+                if let food = foodPoint, abs(food.x - bale.x) < 0.35, abs(food.z - bale.z) < 0.35 {
+                    continue
+                }
+                hopSpeed = max(hopSpeed, 0.75)
+                hayHopCooldown = 1.6
+                break
+            }
+        }
+
         speed += (goalSpeed - speed) * min(1, delta * 8)
         if speed < 0.002 { speed = 0 }
 
@@ -704,8 +786,10 @@ final class CowWanderer {
         let turning = min(1, (delta > 0 ? turned / delta : 0) / 1.5)
         let stepping = max(pace, turning * 0.7)
         gaitAmount += (stepping * stepping - gaitAmount) * min(1, delta * 9)
-        trotAmount += (((callPoint != nil || followingTrot) ? 1 : 0) - trotAmount)
-            * min(1, delta * 3.5)
+        // A trot is a trot as long as she is going faster than her amble: the pose follows the
+        // pace she is actually keeping, so it never settles back halfway to her destination.
+        let trotting = callPoint != nil || followingTrot || speed > walkSpeed * 1.25
+        trotAmount += ((trotting ? 1 : 0) - trotAmount) * min(1, delta * 3.5)
     }
 
     /// Turns towards a bearing, as fast as she can, and returns how squarely she is facing it.
@@ -769,6 +853,13 @@ final class CowWanderer {
             headSquash = Float(min(1, max(0, blink)))
         } else {
             headSquash = 0
+        }
+
+        if talkLook > 0, let pointer {
+            // Talking to you: her head comes round to the mouse while she says her piece.
+            let wanted = Self.shortestTurn(from: heading, to: atan2(pointer.x - x, pointer.z - z))
+            targetTurn = min(0.75, max(-0.75, wanted))
+            targetTilt = -0.05
         }
 
         if strokeLevel > 0.15 {
@@ -887,6 +978,8 @@ final class CowWanderer {
         guard !isSleepingWithMac else { return }
         cow.say(text)
         talkRemaining = max(4.5, min(15, 3.2 + Float(text.count) * 0.07))
+        // She looks at you before she answers, rather than talking on past you.
+        talkLook = 2.2
         // A pose she was asked to hold stays, whatever she has to say about it.
         guard !idleIsCommanded else { return }
         idle = nil
@@ -1262,6 +1355,7 @@ final class CowWanderer {
         cow.tailLift = 0.05 * sin(clock * 0.8) - 0.34 * tuck - 0.05 * walking + 0.22 * trotAmount
         // Her ears prick towards a hand or the mouse, droop as she falls asleep, and flick.
         let perked = (sniffRemaining > 0 ? 0.16 : 0) + 0.16 * strokeLevel - 0.22 * pose.sleep
+            + (mood == .pleased ? 0.12 : 0) - (mood == .sleepy ? 0.10 : 0)
         cow.earLeft = 0.05 * sin(clock * 2.1) - 0.10 * airborne + perked + leftEar
             + sin(clock * 5.2) * 0.08 * danceAmount
         cow.earRight = 0.05 * sin(clock * 2.4 + 1.2) - 0.10 * airborne + perked + rightEar

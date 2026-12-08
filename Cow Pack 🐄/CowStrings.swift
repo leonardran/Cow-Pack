@@ -16,6 +16,7 @@ enum CowStrings {
         case settingsWindowTitle, settingsSubtitle, yourCow
         case cardAbout, nameLabel, namePlaceholder, sizeLabel, lookLabel, languageLabel
         case cardFarm, shadowLabel, calfLabel, talkLabel, voiceLabel
+        case keepOffLabel, rememberSpotLabel, followPointerLabel
         case cardLooks, turnLabel, facingFront, quarterTurn, turnedRound, threeQuarters
         case herSizeLabel, half, smaller, asExported, bigger, twice, triple
         case cardMoo, mooNowAndThen, differentMoo, loudMoo, mooNote
@@ -124,6 +125,9 @@ enum CowStrings {
         case .calfLabel: return "A calf follows her about"
         case .talkLabel: return "She may talk to you"
         case .voiceLabel: return "She says her lines out loud"
+        case .keepOffLabel: return "She keeps off one corner of the screen"
+        case .rememberSpotLabel: return "She starts where you left her"
+        case .followPointerLabel: return "She walks after the mouse"
         case .cardLooks: return "How she looks"
         case .turnLabel: return "Turn her"
         case .facingFront: return "Facing front"
@@ -185,6 +189,9 @@ enum CowStrings {
         case .calfLabel: return "Er loopt een kalfje achter haar aan"
         case .talkLabel: return "Ze mag tegen je praten"
         case .voiceLabel: return "Ze zegt haar zinnen hardop"
+        case .keepOffLabel: return "Ze blijft uit één hoek van het scherm"
+        case .rememberSpotLabel: return "Ze begint waar je haar achterliet"
+        case .followPointerLabel: return "Ze loopt achter de muis aan"
         case .cardLooks: return "Hoe ze eruitziet"
         case .turnLabel: return "Draai haar"
         case .facingFront: return "Recht naar voren"

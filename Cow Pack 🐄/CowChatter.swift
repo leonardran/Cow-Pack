@@ -81,6 +81,55 @@ enum CowChatter {
         return dutch ? "Goedenavond!" : "Good evening!"
     }
 
+    /// The day she arrived: a line about the years she has been on the desktop.
+    static func birthdayLine(dutch: Bool, name: String, years: Int) -> String {
+        let called = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let who = called.isEmpty ? "" : (dutch ? ", \(called)" : ", \(called)")
+        if years <= 0 {
+            return pick(dutch
+                ? ["Vandaag ben ik hier precies een jaar. Waar blijft de taart?",
+                   "Een jaar op dit bureaublad! Dat vraagt om een baal."]
+                : ["One year on this desktop today. Where's the cake?",
+                   "A whole year on your desktop! That calls for a bale."],
+                from: "birthday0-\(dutch)")
+        }
+        return pick(dutch
+            ? ["Vandaag ben ik hier \(years) jaar\(who). Trakteer me op hooi!",
+               "\(years) jaar geleden kwam ik hier wonen\(who). Nog steeds naar mijn zin."]
+            : ["\(years) years here today\(who). Treat me to some hay!",
+               "\(years) years ago I moved onto this desktop\(who). Still happy about it."],
+            from: "birthday-\(dutch)")
+    }
+
+    /// A line about how she feels, for when her mood has just changed.
+    static func moodLine(_ mood: CowWanderer.Mood, dutch: Bool, name: String) -> String {
+        switch mood {
+        case .pleased:
+            return pick(dutch
+                ? ["Dat was een goeie baal. Ik ben tevreden met mezelf.",
+                   "Lekker gegeten. Ik voel me goed, hoor.",
+                   "Volle maag, blij beest. Zo simpel is het."]
+                : ["That was a good bale. I'm pleased with myself.",
+                   "Fed and happy, that's me.",
+                   "A full stomach and a good mood to go with it."],
+                from: "pleased-\(dutch)")
+        case .sleepy:
+            return pick(dutch
+                ? ["Het is laat. Ik word er slaperig van.",
+                   "Moe... ik ga zo lekker liggen.",
+                   "Late ploeg, hè? Ik houd het niet lang meer."]
+                : ["It's late. I'm getting sleepy.",
+                   "Tired... I'll be lying down before long.",
+                   "Late shift, is it? I won't last much longer."],
+                from: "sleepy-\(dutch)")
+        case .plain:
+            return pick(dutch
+                ? ["Ik voel me prima.", "Gewoon, lekker aan het wandelen."]
+                : ["I'm feeling fine.", "Just having a wander."],
+                from: "plain-\(dutch)")
+        }
+    }
+
     /// A question of her own, for the quiet moments when she has nothing else to do.
     static func question(dutch: Bool) -> String {
         pick(dutch

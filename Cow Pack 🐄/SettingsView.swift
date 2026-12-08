@@ -127,6 +127,12 @@ struct SettingsView: View {
                         .tint(Farm.grass)
                     Toggle(word(.voiceLabel), isOn: $settings.voiceEnabled)
                         .tint(Farm.grass)
+                    Toggle(word(.keepOffLabel), isOn: $settings.keepOffCorner)
+                        .tint(Farm.grass)
+                    Toggle(word(.rememberSpotLabel), isOn: $settings.rememberSpot)
+                        .tint(Farm.grass)
+                    Toggle(word(.followPointerLabel), isOn: $settings.followPointer)
+                        .tint(Farm.grass)
                 }
 
                 FarmCard(title: word(.cardLooks)) {
@@ -222,6 +228,9 @@ final class SettingsModel: ObservableObject {
     @Published var shadowEnabled: Bool { didSet { store.shadowEnabled = shadowEnabled } }
     @Published var calfEnabled: Bool { didSet { store.calfEnabled = calfEnabled } }
     @Published var voiceEnabled: Bool { didSet { store.voiceEnabled = voiceEnabled } }
+    @Published var keepOffCorner: Bool { didSet { store.keepOffCorner = keepOffCorner } }
+    @Published var rememberSpot: Bool { didSet { store.rememberSpot = rememberSpot } }
+    @Published var followPointer: Bool { didSet { store.followPointer = followPointer } }
     @Published var language: String { didSet { store.language = language } }
     @Published var talkingEnabled: Bool { didSet { store.talkingEnabled = talkingEnabled } }
     @Published var modelID: String { didSet { store.modelID = modelID } }
@@ -241,6 +250,9 @@ final class SettingsModel: ObservableObject {
         shadowEnabled = store.shadowEnabled
         calfEnabled = store.calfEnabled
         voiceEnabled = store.voiceEnabled
+        keepOffCorner = store.keepOffCorner
+        rememberSpot = store.rememberSpot
+        followPointer = store.followPointer
         language = store.language
         talkingEnabled = store.talkingEnabled
         modelID = store.modelID
@@ -259,6 +271,9 @@ final class SettingsModel: ObservableObject {
         shadowEnabled = store.shadowEnabled
         calfEnabled = store.calfEnabled
         voiceEnabled = store.voiceEnabled
+        keepOffCorner = store.keepOffCorner
+        rememberSpot = store.rememberSpot
+        followPointer = store.followPointer
         language = store.language
         talkingEnabled = store.talkingEnabled
         modelID = store.modelID
