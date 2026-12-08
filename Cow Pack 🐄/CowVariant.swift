@@ -66,12 +66,20 @@ struct CowVariant {
     }
 }
 
-/// How big the cow is on the desktop.
+/// How big she is on the desktop. Her size is one number, from a calf on the desktop to a cow half
+/// the screen high; the five named sizes are quick stops along that scale.
 struct CowSize {
     let id: String
     let title: String
     let scale: CGFloat
 
+    /// The smallest and largest she can be, as the scale of her figure.
+    static let smallest: CGFloat = 0.45
+    static let largest: CGFloat = 1.85
+    /// Her size when nothing has been chosen: the one she has always been.
+    static let standard: CGFloat = 1.0
+
+    /// The quick stops, from smallest to largest.
     static let all: [CowSize] = [
         CowSize(id: "tiny", title: "Tiny", scale: 0.55),
         CowSize(id: "small", title: "Small", scale: 0.75),
@@ -82,5 +90,26 @@ struct CowSize {
 
     static func named(_ id: String) -> CowSize? {
         all.first { $0.id == id }
+    }
+
+    /// The scale a saved value means: a number is used as it is, and an old quick-stop name is
+    /// read as the size it stood for, so settings saved before the slider still work.
+    static func scale(from stored: String?) -> CGFloat {
+        guard let stored else { return standard }
+        if let number = Double(stored) {
+            return CGFloat(min(largest, max(smallest, number)))
+        }
+        return named(stored)?.scale ?? standard
+    }
+
+    /// The name of the quick stop this scale matches, if one is within a little of it.
+    static func quickStop(near scale: CGFloat) -> CowSize? {
+        all.min { abs($0.scale - scale) < abs($1.scale - scale) }
+            .flatMap { abs($0.scale - scale) < 0.04 ? $0 : nil }
+    }
+
+    /// A percentage of the screen height she is, for the slider's label.
+    static func label(for scale: CGFloat) -> String {
+        "\(Int((scale * 100).rounded()))%"
     }
 }

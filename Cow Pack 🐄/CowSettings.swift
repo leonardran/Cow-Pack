@@ -52,8 +52,15 @@ final class CowSettings {
 
     private let defaults: UserDefaults
 
-    var sizeID: String {
-        didSet { guard sizeID != oldValue else { return }; save(sizeID, Key.size); onChange?() }
+    /// How big she is, as a number from calf to tall: the slider on the settings page sets it.
+    var sizeScale: CGFloat {
+        didSet {
+            let clamped = min(CowSize.largest, max(CowSize.smallest, sizeScale))
+            guard clamped == sizeScale else { sizeScale = clamped; return }
+            guard sizeScale != oldValue else { return }
+            save(Double(sizeScale), Key.size)
+            onChange?()
+        }
     }
 
     /// What she is called; an empty name leaves her without a name plate.
@@ -142,13 +149,10 @@ final class CowSettings {
         MooStyle(rawValue: mooStyle) ?? .realistic
     }
 
-    var sizeScale: CGFloat {
-        CowSize.named(sizeID)?.scale ?? 1
-    }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        sizeID = defaults.string(forKey: Key.size) ?? "normal"
+        sizeScale = CowSize.scale(from: defaults.object(forKey: Key.size).map { "\($0)" })
         name = defaults.string(forKey: Key.name) ?? ""
         mooEnabled = defaults.object(forKey: Key.mooEnabled) as? Bool ?? true
         modelTurn = defaults.object(forKey: Key.modelTurn) as? Int ?? 0

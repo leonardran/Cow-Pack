@@ -71,6 +71,10 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
+      - name: Check her commands and her lines
+        # A failing check stops the release here, before anything is built or published.
+        run: ./Tests/run-tests.sh
+
       - name: Build the app for Apple Silicon and Intel
         env:
           COW_ARCHS: "arm64 x86_64"

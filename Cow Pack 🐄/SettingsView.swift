@@ -77,13 +77,27 @@ struct SettingsView: View {
                             .frame(maxWidth: 200)
                     }
                     FarmRow(label: word(.sizeLabel)) {
-                        Picker("", selection: $settings.sizeID) {
-                            ForEach(CowSize.all, id: \.id) { size in
-                                Text(CowStrings.sizeTitle(size, dutch: dutch)).tag(size.id)
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Slider(value: $settings.sizeScale,
+                                   in: CowSize.smallest...CowSize.largest)
+                                .frame(width: 200)
+                            HStack(spacing: 8) {
+                                ForEach(CowSize.all, id: \.id) { stop in
+                                    Button(CowStrings.sizeTitle(stop, dutch: dutch)) {
+                                        settings.sizeScale = stop.scale
+                                    }
+                                    .buttonStyle(.plain)
+                                    .font(.system(.caption, design: .rounded).weight(
+                                        CowSize.quickStop(near: settings.sizeScale)?.id == stop.id ? .bold : .regular))
+                                    .foregroundStyle(
+                                        CowSize.quickStop(near: settings.sizeScale)?.id == stop.id
+                                            ? Farm.barn : Farm.wood)
+                                }
+                                Text(CowSize.label(for: settings.sizeScale))
+                                    .font(.system(.caption, design: .rounded).monospacedDigit())
+                                    .foregroundStyle(Farm.wood)
                             }
                         }
-                        .labelsHidden()
-                        .frame(maxWidth: 200)
                     }
                     FarmRow(label: word(.lookLabel)) {
                         Picker("", selection: $settings.modelID) {
@@ -202,7 +216,7 @@ struct SettingsView: View {
 /// SwiftUI's view of the saved settings.
 final class SettingsModel: ObservableObject {
     @Published var name: String { didSet { store.name = name } }
-    @Published var sizeID: String { didSet { store.sizeID = sizeID } }
+    @Published var sizeScale: CGFloat { didSet { store.sizeScale = sizeScale } }
     @Published var mooEnabled: Bool { didSet { store.mooEnabled = mooEnabled } }
     @Published var modelTurn: Int { didSet { store.modelTurn = modelTurn } }
     @Published var modelScale: Double { didSet { store.modelScale = modelScale } }
@@ -221,7 +235,7 @@ final class SettingsModel: ObservableObject {
     init(store: CowSettings) {
         self.store = store
         name = store.name
-        sizeID = store.sizeID
+        sizeScale = store.sizeScale
         mooEnabled = store.mooEnabled
         modelTurn = store.modelTurn
         modelScale = store.modelScale
@@ -239,7 +253,7 @@ final class SettingsModel: ObservableObject {
     /// Picks up changes made from the menu bar.
     func refresh() {
         name = store.name
-        sizeID = store.sizeID
+        sizeScale = store.sizeScale
         mooEnabled = store.mooEnabled
         modelTurn = store.modelTurn
         modelScale = store.modelScale

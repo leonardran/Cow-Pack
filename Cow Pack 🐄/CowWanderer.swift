@@ -63,6 +63,10 @@ final class CowWanderer {
     var isTalking: Bool { talkRemaining > 0 }
     /// True while the cow is walking along its route.
     var isMoving: Bool { !isDragging && speed > 0.2 }
+    /// True while she is trotting: her hooves come down faster and her bell rings louder.
+    var isTrotting: Bool { trotAmount > 0.5 }
+    /// How far through one stride she is, from 0 to 1; it wraps back to 0 at each step.
+    var stridePhase: Float { gait }
 
     /// How far off the ground the cow is: 0 walking, 1 held up in the air.
     private(set) var lift: Float = 0
