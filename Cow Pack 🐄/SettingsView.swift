@@ -77,26 +77,25 @@ struct SettingsView: View {
                             .frame(maxWidth: 200)
                     }
                     FarmRow(label: word(.sizeLabel)) {
-                        VStack(alignment: .trailing, spacing: 2) {
+                        HStack(spacing: 8) {
                             Slider(value: $settings.sizeScale,
                                    in: CowSize.smallest...CowSize.largest)
-                                .frame(width: 200)
-                            HStack(spacing: 8) {
+                                .frame(width: 168)
+                            // The quick stops, in a menu, so five names never wrap across the row.
+                            Menu {
                                 ForEach(CowSize.all, id: \.id) { stop in
                                     Button(CowStrings.sizeTitle(stop, dutch: dutch)) {
                                         settings.sizeScale = stop.scale
                                     }
-                                    .buttonStyle(.plain)
-                                    .font(.system(.caption, design: .rounded).weight(
-                                        CowSize.quickStop(near: settings.sizeScale)?.id == stop.id ? .bold : .regular))
-                                    .foregroundStyle(
-                                        CowSize.quickStop(near: settings.sizeScale)?.id == stop.id
-                                            ? Farm.barn : Farm.wood)
                                 }
+                            } label: {
                                 Text(CowSize.label(for: settings.sizeScale))
                                     .font(.system(.caption, design: .rounded).monospacedDigit())
-                                    .foregroundStyle(Farm.wood)
+                                    .foregroundStyle(Farm.barn)
                             }
+                            .menuStyle(.borderlessButton)
+                            .fixedSize()
+                            .help(word(.sizeLabel))
                         }
                     }
                     FarmRow(label: word(.lookLabel)) {

@@ -25,9 +25,6 @@ final class PetSceneView: SCNView {
     /// What she says is read out in the Mac's own voice, when her settings ask for it.
     private let voice = CowVoice()
     private var mooCountdown: Float = Float.random(in: 6...16)
-    /// The bell on her collar, and where her stride was last frame, so each step rings once.
-    private let bell = BellEngine()
-    private var bellGait: Float = 0
     private var settings: CowSettings?
     private var appliedScale: CGFloat = 0
     private var appliedModel = CowVariant.cow.id
@@ -180,7 +177,6 @@ final class PetSceneView: SCNView {
         wanderer.update(delta: delta)
         calf?.update(delta: delta, mother: wanderer)
         updateMoo(delta: delta)
-        updateBell()
         updateShadow()
         updateHay(delta: delta)
         updateQuestions(delta: delta)
@@ -390,7 +386,6 @@ final class PetSceneView: SCNView {
         calf?.model.setModelNudge(turnDegrees: Double(settings.modelTurn), scale: CGFloat(settings.modelScale))
         calf?.setMotherScale(settings.sizeScale * CGFloat(settings.modelScale))
         moo.isMuted = !settings.mooEnabled
-        bell.isMuted = !settings.mooEnabled
         moo.extraVoices = settings.extraVoices
         moo.loudMoo = settings.loudMoo
         moo.style = settings.chosenMooStyle
@@ -449,20 +444,6 @@ final class PetSceneView: SCNView {
         calf.isMuted = !(settings?.mooEnabled ?? true)
         self.calf = calf
         updateShadow()
-    }
-
-    /// The bell rings once for each stride she takes: softly at a walk, and louder when she trots.
-    /// It is only heard while she is actually moving about, never while she rests or sleeps.
-    private func updateBell() {
-        guard isCowVisible, wanderer.isMoving, !wanderer.isSleepingWithMac, !wanderer.isEating else {
-            bellGait = wanderer.stridePhase
-            return
-        }
-        // Her gait wraps round from almost 1 to 0 at each stride, which is the moment to ring.
-        if wanderer.stridePhase < bellGait {
-            bell.ring(trotting: wanderer.isTrotting)
-        }
-        bellGait = wanderer.stridePhase
     }
 
     /// A moo now and then, which is what a cow does: more often when she is walking about, less

@@ -8,6 +8,13 @@ The build number in the menu bar — *Cow Pack 1.0 (build 46)* — tells you whi
 
 ## Not yet in a release
 
+- **A bell rang with every step.** A brass bell had been hung on her collar and rang once for each
+  hoof that came down — a bright, metallic ring over a quiet desktop, and not her voice at all. It is
+  gone: her moo is the only sound she makes as she goes about.
+- **The size slider's names wrapped.** Five quick stops — Klein, Kleiner, Normaal, Groot, Enorm —
+  were squeezed across the row beside the slider, so every one of them broke in half and the
+  percentage was pressed against the last. The names are in a menu beside the slider now, showing her
+  height as a percentage on it, and the row stays on one line in either language.
 - **A moo that rang like a bell.** Her moo was five sine partials at fixed, non-harmonic intervals
   that each died away on its own — the recipe for a bell, not for a voice. It is a voice now: a
   buzzing glottis driven through the resonances of a cow's throat and nose, with a pitch that
