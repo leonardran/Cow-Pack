@@ -37,6 +37,14 @@ final class CowWanderer {
     }
     /// Walking speed, in scene units per second (one unit is about 100 points on screen).
     var walkSpeed: Float = 0.95
+    /// Where she was left, so she can walk back to it and start there next time.
+    var home: (x: Float, z: Float)?
+    /// A part of the desktop she keeps off, when the settings ask for one.
+    var keepOut: Area?
+    /// True while she is walking back to where she was left, after being carried off.
+    private var goingHome = false
+    /// How long she has been out and about since her last nap, in seconds.
+    private var outFor: Float = 0
     /// How fast the cow can turn, in radians per second.
     var turnSpeed: Float = 2.3
 
@@ -63,10 +71,6 @@ final class CowWanderer {
     var isTalking: Bool { talkRemaining > 0 }
     /// True while the cow is walking along its route.
     var isMoving: Bool { !isDragging && speed > 0.2 }
-    /// True while she is trotting: her hooves come down faster and her bell rings louder.
-    var isTrotting: Bool { trotAmount > 0.5 }
-    /// How far through one stride she is, from 0 to 1; it wraps back to 0 at each step.
-    var stridePhase: Float { gait }
 
     /// How far off the ground the cow is: 0 walking, 1 held up in the air.
     private(set) var lift: Float = 0
@@ -263,6 +267,17 @@ final class CowWanderer {
         applyTransforms()
     }
 
+    /// Starts her where she was left last time, if that spot is still on the desktop.
+    func start(at point: (x: Float, z: Float)) {
+        x = min(max(point.x, area.minX), area.maxX)
+        z = min(max(point.z, area.minZ), area.maxZ)
+        home = (x, z)
+        applyTransforms()
+    }
+
+    /// The spot she is standing on now, to be saved and started from next time.
+    var spot: (x: Float, z: Float) { (x, z) }
+
     /// Swaps the look of a cow that is already on the desktop, keeping where it stands.
     convenience init(cow: CowModel, adopting previous: CowWanderer) {
         self.init(cow: cow)
@@ -272,6 +287,8 @@ final class CowWanderer {
         area = previous.area
         walkSpeed = previous.walkSpeed
         turnSpeed = previous.turnSpeed
+        home = previous.home
+        keepOut = previous.keepOut
         figureScale = previous.figureScale
         isSleepingWithMac = previous.isSleepingWithMac
         stretching = previous.stretching
@@ -303,6 +320,10 @@ final class CowWanderer {
         talkRemaining = max(0, talkRemaining - delta)
         talkAmount += ((talkRemaining > 0 ? 1 : 0) - talkAmount) * min(1, delta * 6)
         eatAmount += ((isEating ? 1 : 0) - eatAmount) * min(1, delta * 5)
+        // How long she has been up and about, for the nap she takes in the corner after a while.
+        if idle == nil, !isEating, !isSleepingWithMac, !isDragging {
+            outFor += delta
+        }
         danceAmount += ((danceRemaining > 0 ? 1 : 0) - danceAmount) * min(1, delta * 5)
         let chewing: Float = isEating
             && bitePhase >= Self.bitePullStart + Self.bitePullLength ? 1 : 0
@@ -612,6 +633,28 @@ final class CowWanderer {
                 beginIdleOrWalk()
             }
         } else {
+            // Carried off and put down far from where she was left: she finds her way back.
+            if goingHome, let home {
+                let dx = home.x - x
+                let dz = home.z - z
+                if (dx * dx + dz * dz).squareRoot() < 0.35 {
+                    goingHome = false
+                } else {
+                    head(for: home)
+                }
+            } else if outFor > 150, idle == nil, route.isEmpty, !isEating, talkRemaining <= 0 {
+                // Out and about for a long while: a quiet corner, and a nap in it.
+                let corner = Self.corner(of: area)
+                let distance = ((corner.x - x) * (corner.x - x) + (corner.z - z) * (corner.z - z)).squareRoot()
+                if distance > 0.4 {
+                    head(for: corner)
+                } else {
+                    outFor = 0
+                    idle = .sleep
+                    idleRemaining = Float.random(in: 12...20)
+                    walksNext = false
+                }
+            }
             if route.isEmpty { planRoute() }
 
             if let target = route.first {
@@ -1067,6 +1110,12 @@ final class CowWanderer {
     func endDrag() {
         guard isDragging else { return }
         isDragging = false
+        // Put down far from where she was left: she finds her way back there.
+        if let home {
+            let dx = home.x - x
+            let dz = home.z - z
+            goingHome = (dx * dx + dz * dz).squareRoot() > 2.0
+        }
         isFlying = false
         dragTarget = nil
         velocityX = 0
@@ -1094,6 +1143,12 @@ final class CowWanderer {
 
     // MARK: - Route planning
 
+    /// Sends her to a spot, on a route of one waypoint.
+    private func head(for point: (x: Float, z: Float)) {
+        let spot = keepOut.map { Self.outside($0, point.x, point.z) } ?? point
+        route = [(min(max(spot.x, area.minX), area.maxX), min(max(spot.z, area.minZ), area.maxZ))]
+    }
+
     private func planRoute() {
         let steps = Int.random(in: 2...4)
         var fromX = x
@@ -1108,8 +1163,14 @@ final class CowWanderer {
             }
 
             let reach = Float.random(in: 1.6...4.2)
-            let nextX = min(max(fromX + sin(bearing) * reach, area.minX), area.maxX)
-            let nextZ = min(max(fromZ + cos(bearing) * reach, area.minZ), area.maxZ)
+            var nextX = min(max(fromX + sin(bearing) * reach, area.minX), area.maxX)
+            var nextZ = min(max(fromZ + cos(bearing) * reach, area.minZ), area.maxZ)
+            // Her patch of the desktop is stepped around, never walked across.
+            if let keepOut {
+                let outside = Self.outside(keepOut, nextX, nextZ)
+                nextX = outside.x
+                nextZ = outside.z
+            }
             route.append((nextX, nextZ))
             fromX = nextX
             fromZ = nextZ
@@ -1308,6 +1369,38 @@ final class CowWanderer {
     }
 
     // MARK: - Angles
+
+    /// Pushes a spot out of the part of the desktop she keeps off, to the nearest edge of it. A spot
+    /// already outside comes back untouched.
+    static func outside(_ keepOut: Area, _ x: Float, _ z: Float) -> (x: Float, z: Float) {
+        guard x > keepOut.minX, x < keepOut.maxX, z > keepOut.minZ, z < keepOut.maxZ else { return (x, z) }
+        let toLeft = x - keepOut.minX
+        let toRight = keepOut.maxX - x
+        let toBack = z - keepOut.minZ
+        let toFront = keepOut.maxZ - z
+        let nearest = min(toLeft, toRight, toBack, toFront)
+        if nearest == toLeft { return (keepOut.minX, z) }
+        if nearest == toRight { return (keepOut.maxX, z) }
+        if nearest == toBack { return (x, keepOut.minZ) }
+        return (x, keepOut.maxZ)
+    }
+
+    /// Her amble for the hour: slower in the morning, quicker in the evening.
+    static func walkSpeed(forHour hour: Int) -> Float {
+        switch hour {
+        case 0..<5: return 1.1
+        case 5..<11: return 0.72
+        case 11..<19: return 0.95
+        default: return 1.15
+        }
+    }
+
+    /// The quietest corner of her part of the desktop, for a nap: the one furthest from the middle.
+    static func corner(of area: Area) -> (x: Float, z: Float) {
+        let x = abs(area.minX - area.centerX) > abs(area.maxX - area.centerX) ? area.minX : area.maxX
+        let z = abs(area.minZ - area.centerZ) > abs(area.maxZ - area.centerZ) ? area.minZ : area.maxZ
+        return (x, z)
+    }
 
     private static func shortestTurn(from: Float, to: Float) -> Float {
         var delta = to - from
