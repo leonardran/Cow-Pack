@@ -8,6 +8,14 @@ The build number in the menu bar — *Cow Pack 1.0 (build 46)* — tells you whi
 
 ## Not yet in a release
 
+- **A moo that rang like a bell.** Her moo was five sine partials at fixed, non-harmonic intervals
+  that each died away on its own — the recipe for a bell, not for a voice. It is a voice now: a
+  buzzing glottis driven through the resonances of a cow's throat and nose, with a pitch that
+  opens, settles and falls away, and a breath of air over it. The settings choose between that real
+  moo and a sillier one, which scoops down into a flat "uh" and climbs into a big "ooo".
+- **She hardly ever mooed.** Her moo came once every half minute to a minute and a half, and only
+  while she happened to be walking, so a whole evening could pass with a silent cow. She moos every
+  ten to forty seconds now, walking or standing about, and her calf moos along with her.
 - **Feet that stretched as she walked.** The rim of a hoof was weighted to her body while the
   middle of it followed the leg, so every step pulled the sole out of shape — on the front feet it
   grew to nearly twice its width and back again. A hoof is now one piece of horn: the whole sole

@@ -22,7 +22,9 @@ final class PetSceneView: SCNView {
     private var needsAreaUpdate = true
     private var calibrationAttempts = 0
     private let moo = MooEngine()
-    private var mooCountdown: Float = Float.random(in: 8...20)
+    /// What she says is read out in the Mac's own voice, when her settings ask for it.
+    private let voice = CowVoice()
+    private var mooCountdown: Float = Float.random(in: 6...16)
     private var settings: CowSettings?
     private var appliedScale: CGFloat = 0
     private var appliedModel = CowVariant.cow.id
@@ -220,6 +222,7 @@ final class PetSceneView: SCNView {
     func setCowVisible(_ visible: Bool) {
         petScene.cow.root.isHidden = !visible
         calf?.model.root.isHidden = !visible
+        if !visible { voice.hush() }
         updateShadow()
         // Nothing on the desktop moves while the cow is away, so the screen can stop being redrawn.
         isPlaying = visible
@@ -294,6 +297,7 @@ final class PetSceneView: SCNView {
     /// Says what a command did, whatever the talking setting is: you asked her to do it.
     func reply(_ text: String) {
         wanderer.say(text)
+        voice.say(text)
     }
 
     /// Wakes her with a stretch, as when the app comes back after a while.
@@ -357,6 +361,7 @@ final class PetSceneView: SCNView {
     func say(_ text: String) {
         guard talkingEnabled else { return }
         wanderer.say(text)
+        voice.say(text)
     }
 
     /// Follows the settings: a new size only when it actually changed.
@@ -383,9 +388,14 @@ final class PetSceneView: SCNView {
         moo.isMuted = !settings.mooEnabled
         moo.extraVoices = settings.extraVoices
         moo.loudMoo = settings.loudMoo
+        moo.style = settings.chosenMooStyle
         calf?.isMuted = !settings.mooEnabled
+        calf?.setMooStyle(settings.chosenMooStyle)
         talkingEnabled = settings.talkingEnabled
         if !talkingEnabled { wanderer.stopTalking() }
+        voice.isDutch = settings.speaksDutch
+        voice.isEnabled = settings.talkingEnabled && settings.voiceEnabled
+        if !voice.isEnabled { voice.hush() }
         updateShadow()
     }
 
@@ -436,14 +446,16 @@ final class PetSceneView: SCNView {
         updateShadow()
     }
 
-    /// A moo now and then, while the cow is actually walking.
+    /// A moo now and then, which is what a cow does: more often when she is walking about, less
+    /// often while she stands or rests, and never while she is asleep with the Mac.
     private func updateMoo(delta: Float) {
         guard isCowVisible else { return }
         mooCountdown -= delta
         guard mooCountdown <= 0 else { return }
 
-        mooCountdown = Float.random(in: 30...90)
-        if wanderer.isMoving { moo.moo() }
+        mooCountdown = wanderer.isMoving ? Float.random(in: 10...28) : Float.random(in: 18...42)
+        guard !wanderer.isSleepingWithMac, !wanderer.isEating else { return }
+        moo.moo()
     }
 
     /// Their shadows sit on the desktop under them, shrink as they are picked up, and follow

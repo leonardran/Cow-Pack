@@ -24,7 +24,7 @@ final class Calf {
     /// Her moo, the higher one.
     private let moo = MooEngine()
     /// Counts down to her next moo.
-    private var mooCountdown: Float = Float.random(in: 12...28)
+    private var mooCountdown: Float = Float.random(in: 8...20)
     /// Her voice, switched off with her mother's.
     var isMuted = false {
         didSet { moo.isMuted = isMuted }
@@ -49,7 +49,7 @@ final class Calf {
         moo.isCalf = true
     }
 
-    /// Follows her mother about the desktop, and moos now and then while she is walking.
+    /// Follows her mother about the desktop, and moos now and then.
     func update(delta: Float, mother: CowWanderer) {
         wanderer.area = mother.area
         wanderer.follow = (Float(mother.position.x), Float(mother.position.z))
@@ -57,10 +57,15 @@ final class Calf {
 
         mooCountdown -= delta
         guard mooCountdown <= 0 else { return }
-        mooCountdown = Float.random(in: 18...45)
+        mooCountdown = Float.random(in: 10...30)
 
-        guard wanderer.isMoving, !wanderer.isSleepingWithMac else { return }
+        guard !wanderer.isSleepingWithMac else { return }
         moo.moo()
+    }
+
+    /// The kind of moo the settings ask for.
+    func setMooStyle(_ style: MooStyle) {
+        moo.style = style
     }
 
     /// Keeps the distance she stands behind her mother in step with how big her mother is.

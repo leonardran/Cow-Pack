@@ -28,8 +28,9 @@ macOS 14 or later, on Apple Silicon and Intel Macs. The link always gives the ne
   stretches when you are back.
 - **Greets you**: a word that fits the hour when you come back to the Mac, but not every time
   the app starts.
-- **Moos** now and then, made on the Mac: her own voice, a deeper one, a calf's, and a very loud
-  bass-boosted one if you ask for it.
+- **Moos** every half minute or so, walking or standing about, made on the Mac: a real cow's moo
+  or a funny one, as the settings choose, in her own voice, a deeper one, a calf's, and a very
+  loud bass-boosted one if you ask for it.
 - **Eats hay**: drop a bale from the menu, or with `/hay`, and she goes over to it, waits for it
   to settle, and eats it a mouthful at a time.
 - **Brings her calf**: if you ask for one, a smaller cow trots after her about the desktop,
@@ -63,8 +64,8 @@ Her name (on a small tag above her), her size, which model she wears — a carto
 realistic one — the language she answers in, and whether she has a shadow, may talk, or has her
 calf trotting after her. The language is not only for what she says: the settings page, the chat
 window and her menu bar menu are written in it too. The model section turns the model on the spot and scales it beyond its
-exported size; the sound section has her moo, the extra voices and the loud one. *Settings…* (⌘,)
-is in her menu bar menu.
+exported size; the sound section has her moo — a real one or a funny one — the extra voices and
+the loud one. *Settings…* (⌘,) is in her menu bar menu.
 
 ## Update
 

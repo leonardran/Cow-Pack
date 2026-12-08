@@ -19,6 +19,7 @@ enum CowStrings {
         case cardLooks, turnLabel, facingFront, quarterTurn, turnedRound, threeQuarters
         case herSizeLabel, half, smaller, asExported, bigger, twice, triple
         case cardMoo, mooNowAndThen, differentMoo, loudMoo, mooNote
+        case mooStyleLabel
         case cardNote, aboutHer, copyright
 
         // The chat window.
@@ -69,6 +70,20 @@ enum CowStrings {
         case .automatic: return "Zoals ik schrijf"
         case .english: return "Engels"
         case .dutch: return "Nederlands"
+        }
+    }
+
+    /// The two kinds of moo, in her language.
+    static func mooStyleTitle(_ style: MooStyle, dutch: Bool) -> String {
+        guard dutch else {
+            switch style {
+            case .realistic: return "A real moo"
+            case .funny: return "A funny moo"
+            }
+        }
+        switch style {
+        case .realistic: return "Een echte loei"
+        case .funny: return "Een grappige loei"
         }
     }
 
@@ -127,6 +142,7 @@ enum CowStrings {
         case .differentMoo: return "Sometimes a different moo"
         case .loudMoo: return "A loud, deep moo"
         case .mooNote: return "Her moo is made on the Mac, so there is no sound file to go missing."
+        case .mooStyleLabel: return "Kind of moo"
         case .cardNote: return "A little about her"
         case .aboutHer:
             return "She wanders across the desktop on her own legs, and rests where she likes. "
@@ -187,6 +203,7 @@ enum CowStrings {
         case .differentMoo: return "Soms een ander geloei"
         case .loudMoo: return "Een luid, diep geloei"
         case .mooNote: return "Haar geloei wordt op de Mac gemaakt, dus er is geen geluidsbestand dat kwijt kan raken."
+        case .mooStyleLabel: return "Soort geloei"
         case .cardNote: return "Een beetje over haar"
         case .aboutHer:
             return "Ze wandelt op haar eigen poten over je bureaublad, en rust waar ze wil. "

@@ -142,6 +142,15 @@ struct SettingsView: View {
                 }
 
                 FarmCard(title: word(.cardMoo)) {
+                    FarmRow(label: word(.mooStyleLabel)) {
+                        Picker("", selection: $settings.mooStyle) {
+                            ForEach(MooStyle.allCases, id: \.rawValue) { style in
+                                Text(CowStrings.mooStyleTitle(style, dutch: dutch)).tag(style.rawValue)
+                            }
+                        }
+                        .labelsHidden()
+                        .frame(maxWidth: 200)
+                    }
                     Toggle(word(.mooNowAndThen), isOn: $settings.mooEnabled)
                         .tint(Farm.grass)
                     Toggle(word(.differentMoo), isOn: $settings.extraVoices)
@@ -205,6 +214,7 @@ final class SettingsModel: ObservableObject {
     @Published var modelID: String { didSet { store.modelID = modelID } }
     @Published var extraVoices: Bool { didSet { store.extraVoices = extraVoices } }
     @Published var loudMoo: Bool { didSet { store.loudMoo = loudMoo } }
+    @Published var mooStyle: String { didSet { store.mooStyle = mooStyle } }
 
     private let store: CowSettings
 
@@ -223,6 +233,7 @@ final class SettingsModel: ObservableObject {
         modelID = store.modelID
         extraVoices = store.extraVoices
         loudMoo = store.loudMoo
+        mooStyle = store.mooStyle
     }
 
     /// Picks up changes made from the menu bar.
@@ -240,5 +251,6 @@ final class SettingsModel: ObservableObject {
         modelID = store.modelID
         extraVoices = store.extraVoices
         loudMoo = store.loudMoo
+        mooStyle = store.mooStyle
     }
 }

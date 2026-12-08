@@ -45,6 +45,7 @@ final class CowSettings {
         static let model = "cowModel"
         static let extraVoices = "extraVoices"
         static let loudMoo = "loudMoo"
+        static let mooStyle = "mooStyle"
         static let calf = "calfEnabled"
         static let voice = "voiceEnabled"
     }
@@ -90,6 +91,11 @@ final class CowSettings {
         didSet { guard loudMoo != oldValue else { return }; save(loudMoo, Key.loudMoo); onChange?() }
     }
 
+    /// Which kind of moo she has: a real one, or a funny one.
+    var mooStyle: String {
+        didSet { guard mooStyle != oldValue else { return }; save(mooStyle, Key.mooStyle); onChange?() }
+    }
+
     /// Whether she may talk at all: her window, her bubbles and her questions.
     var talkingEnabled: Bool {
         didSet { guard talkingEnabled != oldValue else { return }; save(talkingEnabled, Key.talking); onChange?() }
@@ -131,6 +137,11 @@ final class CowSettings {
         Language(rawValue: language) ?? .automatic
     }
 
+    /// The kind of moo she has, as chosen on the settings page.
+    var chosenMooStyle: MooStyle {
+        MooStyle(rawValue: mooStyle) ?? .realistic
+    }
+
     var sizeScale: CGFloat {
         CowSize.named(sizeID)?.scale ?? 1
     }
@@ -149,6 +160,7 @@ final class CowSettings {
         talkingEnabled = defaults.object(forKey: Key.talking) as? Bool ?? true
         extraVoices = defaults.object(forKey: Key.extraVoices) as? Bool ?? true
         loudMoo = defaults.object(forKey: Key.loudMoo) as? Bool ?? false
+        mooStyle = defaults.string(forKey: Key.mooStyle) ?? MooStyle.realistic.rawValue
         modelID = defaults.string(forKey: Key.model) ?? CowVariant.cow.id
     }
 
