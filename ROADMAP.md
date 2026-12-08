@@ -15,18 +15,18 @@ pull request.
 
 ## Next up
 
-- [x] **Sitting like a dog** — her rear legs fold under her and her rump drops onto the desktop, (built, not yet a release)
+- [x] **Sitting like a dog** — her rear legs fold under her and her rump drops onto the desktop,
   while her front legs stay straight and hold her up in front. (build 42)
-- [x] **A farm look for her windows** — cream cards, barn-red headings and hay-coloured rows in (built, not yet a release)
+- [x] **A farm look for her windows** — cream cards, barn-red headings and hay-coloured rows in
   the settings and in her chat. (build 42)
-- [x] **Slash suggestions as you type** — only the commands that match what you have typed, with (built, not yet a release)
+- [x] **Slash suggestions as you type** — only the commands that match what you have typed, with
   the one you have typed in full lit up. (build 42)
-- [x] **A calf** — a smaller cow who trots after her mother about the desktop, keeps a step (built, not yet a release)
+- [x] **A calf** — a smaller cow who trots after her mother about the desktop, keeps a step
   behind her and moos higher. (built, not yet a release)
 - [x] **A bell on a collar** — a small ring as she walks, a louder one when she trots. (built, not yet a release)
-- [x] **Her own scale** — one slider from a calf on the desktop to a cow half the screen high, (built, not yet a release)
+- [x] **Her own scale** — one slider from a calf on the desktop to a cow half the screen high,
   with Tiny, Small, Normal, Large and Huge kept as quick stops. (built, not yet a release)
-- [x] **Tests** for her commands and her lines, so a change to either is caught before a release (built, not yet a release).
+- [x] **Tests** for her commands and her lines, so a change to either is caught before a release.
   Run with Tests/run-tests.sh; the release stops if one fails. (built, not yet a release)
 - [x] **Her settings in Nederlands**, for the half of her that already answers in Dutch. (build 51)
 
@@ -88,64 +88,24 @@ pull request.
 - [ ] **Something to wear** — a straw hat in summer and a scarf in winter, kept on when she lies
   down.
 - [ ] **A coat brushed until it shines**, with a little loose hair that drifts away afterwards.
-- [ ] **A name plate to choose** — above her, on a collar, or not at all, and in a colour of its
-  own.
+- [x] **A name plate to choose** — above her, on a collar, or not at all, and in a colour of its
+  own. (built, not yet a release)
 - [ ] **Her own turn and size, for each model** — the realistic cow faces another way and wants a
   different size, and today's two settings are shared by both.
-- [ ] **Ears and eyes that follow you** — she turns her head as you move about, and blinks now
-  and then.
-- [ ] **A softer shadow** — a long, low one in the evening, a short one at noon, and none while
-  she is picked up.
+- [x] **Ears and eyes that follow you** — she turns her head as you move about, and blinks now
+  and then. (built, not yet a release)
+- [x] **A softer shadow** — a long, low one in the evening, a short one at noon, and none while
+  she is picked up. (built, not yet a release)
 - [ ] **A model preview that turns** — the one in her settings turned with a drag, so it is seen
   from every side before it is chosen.
 - [ ] **Her in a close-up** — a small window that shows her face while she talks, for a screen
   with room to spare.
-
-## On the desktop
-
-- [ ] **Grazing** — her head down in the grass as she walks, a bite taken here and there.
-- [ ] **A trot that stays a trot** — she keeps it up until she reaches the hay or the mouse,
-  instead of settling back into her amble halfway.
-- [ ] **Following you** — a setting that has her walk a little behind the mouse, never under it.
-- [ ] **The edge of the screen** — she turns away from the sides and the menu bar rather than
-  walking into them, and finds her way around the Dock.
-- [ ] **Her own patch of the desktop** — a setting that keeps her off a chosen part of the screen,
-  so she never covers a corner of it.
-- [ ] **Where she stands** — she is where you left her at the next launch, rather than starting
-  in the middle of the screen.
-- [ ] **Her way home** — when she is dragged far away and let go, she walks back to where she
-  started from.
-- [ ] **A nap in the corner** — she finds a quiet corner and lies down when she has been out for
-  a long while.
-- [ ] **A herd** — two or three cows that wander apart, meet again, and go to the hay together.
-- [ ] **A herd for a big screen** — one cow on each display, or a single cow who walks from one
-  screen onto the next.
-- [ ] **A slow morning and a quick evening** — her amble slower when you wake, quicker before
-  the Mac sleeps.
-- [ ] **Jumping over the hay** — when a bale lands in her way, she steps over it rather than
-  through it.
-- [ ] **Out of the way of a full screen** — she waits on another desktop while an app is full
-  screen, and comes back when it shrinks again.
 
 ## You and her
 
 - [ ] **Petting that lasts** — a longer stroke closes her eyes and she leans into it, and a
   stroke on her head gets a soft moo.
 - [ ] **A brush** — brush her until her coat shines, with a bit of loose hair that drifts away.
-- [ ] **A ball to throw** — drop a ball on the desktop and she brings it back to where it fell
-  from.
-- [ ] **A bucket of water** — put it down and she drinks from it, a gulp at a time.
-- [ ] **A treat of grain** — a handful she likes better than hay, and comes over for twice as
-  fast.
-- [ ] **Calling her by name** — typing her name in her window brings her over, without `/come`.
-- [ ] **A little mood** — pleased after she has been fed, sleepy late at night, and her lines,
-  her walk and her ears follow the mood.
-- [ ] **Her birthday** — once a year: a bale, a moo, and a line about the day she arrived.
-- [ ] **A click turns her head** — she looks at you before she answers, rather than talking on
-  past you.
-- [ ] **Her menu on a right-click** — Control-click (or a right-click) on her opens her menu
-  where she stands, without a trip to the menu bar.
-- [ ] **She remembers who petted her** — her next line greets you by the name she was given.
 
 ## Talking to her
 

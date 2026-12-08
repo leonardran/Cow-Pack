@@ -51,6 +51,8 @@ final class CowSettings {
         static let keepOffCorner = "keepOffCorner"
         static let rememberSpot = "rememberSpot"
         static let followPointer = "followPointer"
+        static let namePlate = "namePlate"
+        static let namePlateColour = "namePlateColour"
     }
 
     private let defaults: UserDefaults
@@ -121,6 +123,16 @@ final class CowSettings {
         didSet { guard followPointer != oldValue else { return }; save(followPointer, Key.followPointer); onChange?() }
     }
 
+    /// Where her name plate hangs: above her head, at her collar, or nowhere at all.
+    var namePlate: String {
+        didSet { guard namePlate != oldValue else { return }; save(namePlate, Key.namePlate); onChange?() }
+    }
+
+    /// The colour of her name plate.
+    var namePlateColour: String {
+        didSet { guard namePlateColour != oldValue else { return }; save(namePlateColour, Key.namePlateColour); onChange?() }
+    }
+
     /// Whether she may talk at all: her window, her bubbles and her questions.
     var talkingEnabled: Bool {
         didSet { guard talkingEnabled != oldValue else { return }; save(talkingEnabled, Key.talking); onChange?() }
@@ -181,6 +193,8 @@ final class CowSettings {
         keepOffCorner = defaults.object(forKey: Key.keepOffCorner) as? Bool ?? false
         rememberSpot = defaults.object(forKey: Key.rememberSpot) as? Bool ?? true
         followPointer = defaults.object(forKey: Key.followPointer) as? Bool ?? false
+        namePlate = defaults.string(forKey: Key.namePlate) ?? "collar"
+        namePlateColour = defaults.string(forKey: Key.namePlateColour) ?? "cream"
         language = defaults.string(forKey: Key.language) ?? Language.automatic.rawValue
         talkingEnabled = defaults.object(forKey: Key.talking) as? Bool ?? true
         extraVoices = defaults.object(forKey: Key.extraVoices) as? Bool ?? true

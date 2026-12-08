@@ -28,6 +28,8 @@ final class PetScene {
     /// The ball she plays with, and the bucket she drinks from.
     let ball = Ball()
     let bucket = Bucket()
+    /// The plate with her name on it, when the settings ask for one.
+    let namePlate = NamePlate()
     let cameraNode = SCNNode()
     let camera = SCNCamera()
 
@@ -42,6 +44,7 @@ final class PetScene {
         scene.rootNode.addChildNode(cow.root)
         scene.rootNode.addChildNode(ball.node)
         scene.rootNode.addChildNode(bucket.node)
+        scene.rootNode.addChildNode(namePlate.node)
     }
 
     /// Swaps the cow on the desktop for another look, keeping everything else in place.

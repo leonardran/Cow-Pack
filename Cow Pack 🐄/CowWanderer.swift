@@ -177,6 +177,15 @@ final class CowWanderer {
         case sleepy
     }
 
+    /// Counts down to her next blink, and through the blink itself.
+    private var blinkCooldown: Float = Float.random(in: 2.5...7)
+    private var blinkRemaining: Float = 0
+    /// How far her eyes are closed at this moment: 0 open, 0.6 shut.
+    private var blinkAmount: Float {
+        guard blinkRemaining > 0 else { return 0 }
+        return sin((1 - blinkRemaining / 0.22) * .pi) * 0.6
+    }
+
     /// The hour of the day, given by the view, so she is sleepy late at night.
     var hour = 12
     /// How long she stays pleased after a bale of hay, in seconds.
@@ -368,6 +377,13 @@ final class CowWanderer {
         updatePointer(delta: delta)
         updateDangle(delta: delta)
         updateEars(delta: delta)
+        // A blink now and then, the way an eye closes and opens again.
+        blinkCooldown = max(0, blinkCooldown - delta)
+        blinkRemaining = max(0, blinkRemaining - delta)
+        if blinkCooldown == 0, blinkRemaining == 0 {
+            blinkRemaining = 0.22
+            blinkCooldown = Float.random(in: 2.5...7)
+        }
 
         // What she is saying fades in and out with the bubble over her head.
         talkRemaining = max(0, talkRemaining - delta)
@@ -905,7 +921,7 @@ final class CowWanderer {
             let blink = petRemaining > 0.68 && petRemaining < 0.78 ? 1 - abs(petRemaining - 0.73) / 0.05 : 0
             headSquash = Float(min(1, max(0, blink)))
         } else {
-            headSquash = 0
+            headSquash = blinkAmount
         }
 
         if talkLook > 0, let pointer {
@@ -1588,6 +1604,27 @@ final class CowWanderer {
         case 11..<19: return 0.95
         default: return 1.15
         }
+    }
+
+    /// Her shadow as the sun has it: short and round at noon, long and thin towards the evening,
+    /// and reaching off to the side she is not standing on.
+    static func shadow(forHour hour: Int) -> (length: CGFloat, width: CGFloat, offset: CGFloat) {
+        // The sun is low in the morning and the evening, and highest at noon.
+        let low: CGFloat
+        switch hour {
+        case 0..<6, 22...23: low = 0.25
+        case 6..<10: low = 0.85
+        case 10..<15: low = 0.1
+        case 15..<19: low = 0.6
+        default: low = 0.9
+        }
+        // Low sun, long shadow: it stretches away and thins out as it goes.
+        let length = 1 + 1.1 * low
+        let width = 1 - 0.22 * low
+        // In the morning the sun is in the east, so her shadow falls to the west, and the other
+        // way round towards the evening.
+        let offset = hour < 12 ? -0.5 * low : 0.5 * low
+        return (length, width, offset)
     }
 
     /// The quietest corner of her part of the desktop, for a nap: the one furthest from the middle.

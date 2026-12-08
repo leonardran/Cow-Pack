@@ -17,6 +17,8 @@ enum CowStrings {
         case cardAbout, nameLabel, namePlaceholder, sizeLabel, lookLabel, languageLabel
         case cardFarm, shadowLabel, calfLabel, talkLabel, voiceLabel
         case keepOffLabel, rememberSpotLabel, followPointerLabel
+        case namePlateLabel, plateAbove, plateCollar, plateOff, plateColourLabel
+        case plateCream, plateWhite, plateBlack, plateGold
         case cardLooks, turnLabel, facingFront, quarterTurn, turnedRound, threeQuarters
         case herSizeLabel, half, smaller, asExported, bigger, twice, triple
         case cardMoo, mooNowAndThen, differentMoo, loudMoo, mooNote
@@ -128,6 +130,15 @@ enum CowStrings {
         case .keepOffLabel: return "She keeps off one corner of the screen"
         case .rememberSpotLabel: return "She starts where you left her"
         case .followPointerLabel: return "She walks after the mouse"
+        case .namePlateLabel: return "Her name is on a plate"
+        case .plateAbove: return "Above her head"
+        case .plateCollar: return "At her collar"
+        case .plateOff: return "Nowhere"
+        case .plateColourLabel: return "The plate's colour"
+        case .plateCream: return "Cream"
+        case .plateWhite: return "White"
+        case .plateBlack: return "Black"
+        case .plateGold: return "Gold"
         case .cardLooks: return "How she looks"
         case .turnLabel: return "Turn her"
         case .facingFront: return "Facing front"
@@ -195,6 +206,15 @@ enum CowStrings {
         case .keepOffLabel: return "Ze blijft uit één hoek van het scherm"
         case .rememberSpotLabel: return "Ze begint waar je haar achterliet"
         case .followPointerLabel: return "Ze loopt achter de muis aan"
+        case .namePlateLabel: return "Haar naam staat op een plaatje"
+        case .plateAbove: return "Boven haar hoofd"
+        case .plateCollar: return "Bij haar halsband"
+        case .plateOff: return "Nergens"
+        case .plateColourLabel: return "De kleur van het plaatje"
+        case .plateCream: return "Crème"
+        case .plateWhite: return "Wit"
+        case .plateBlack: return "Zwart"
+        case .plateGold: return "Goud"
         case .cardLooks: return "Hoe ze eruitziet"
         case .turnLabel: return "Draai haar"
         case .facingFront: return "Recht naar voren"

@@ -8,6 +8,16 @@ The build number in the menu bar — *Cow Pack 1.0 (build 46)* — tells you whi
 
 ## Not yet in a release
 
+- **One shadow all day.** Her shadow was the same short, round patch morning, noon and evening,
+  which made the light look like nothing in particular. It is long and thin now while the sun is low
+  and short and round at noon, it falls off to the side away from the sun, and it still goes out
+  while she is picked up.
+- **A cow that never blinked.** Her eyes were always open, however long you watched her. She blinks
+  now, every few seconds, and still closes her eyes when she is petted.
+- **No name anywhere on her.** With two cows on a desktop, or a whole herd, there was nothing to tell
+  them apart but their colour. Her name can go on a plate above her head, or at her collar, in cream,
+  white, black or gold, or nowhere at all.
+
 - **Nothing to play with.** There was hay and there was you, and nothing else on the desktop. A ball
   can be dropped for her (`/ball` or from her menu), which she walks after and noses along a push at a
   time until she has brought it back to where it fell, and a bucket of water (`/water`) that she drinks

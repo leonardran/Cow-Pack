@@ -197,6 +197,7 @@ final class PetSceneView: SCNView {
         updateBell()
         updateMood()
         updateShadow()
+        updateNamePlate()
         updateHay(delta: delta)
         updateTreats(delta: delta)
         updateQuestions(delta: delta)
@@ -565,6 +566,23 @@ final class PetSceneView: SCNView {
         updateShadow()
     }
 
+    /// Her name plate, above her head or at her collar, in the colour the settings ask for.
+    private func updateNamePlate() {
+        let plate = petScene.namePlate
+        guard let settings, isCowVisible else {
+            plate.hide()
+            return
+        }
+        let place = NamePlate.Place(rawValue: settings.namePlate) ?? .collar
+        guard place != .off else {
+            plate.hide()
+            return
+        }
+        plate.show(settings.name, colour: NamePlate.Colour(rawValue: settings.namePlateColour) ?? .cream)
+        plate.place(place, on: petScene.scene.rootNode, at: wanderer.position,
+                    scale: wanderer.figureScale, heading: wanderer.heading)
+    }
+
     /// Resizes the cow without moving it off its spot.
     func rebuild(scale: CGFloat, variant: CowVariant = .cow) {
         let wasVisible = isCowVisible
@@ -659,8 +677,10 @@ final class PetSceneView: SCNView {
         if shadowOn {
             let scale = wanderer.figureScale * (1 - 0.22 * CGFloat(wanderer.lift))
             let here = wanderer.position
-            node.position = SCNVector3(here.x, node.position.y, here.z)
-            node.scale = SCNVector3(scale, scale, 1)
+            // The sun has a say in it: long and thin in the morning and the evening, short at noon.
+            let shape = CowWanderer.shadow(forHour: wanderer.hour)
+            node.position = SCNVector3(here.x + shape.offset * scale, node.position.y, here.z)
+            node.scale = SCNVector3(scale * shape.length, scale * shape.width, 1)
             node.opacity = CGFloat(1 - 0.45 * wanderer.lift)
         }
 

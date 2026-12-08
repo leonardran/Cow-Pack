@@ -133,6 +133,23 @@ struct SettingsView: View {
                         .tint(Farm.grass)
                     Toggle(word(.followPointerLabel), isOn: $settings.followPointer)
                         .tint(Farm.grass)
+                    FarmRow(label: word(.namePlateLabel)) {
+                        Picker("", selection: $settings.namePlate) {
+                            Text(word(.plateAbove)).tag(NamePlate.Place.above.rawValue)
+                            Text(word(.plateCollar)).tag(NamePlate.Place.collar.rawValue)
+                            Text(word(.plateOff)).tag(NamePlate.Place.off.rawValue)
+                        }
+                        .labelsHidden()
+                    }
+                    FarmRow(label: word(.plateColourLabel)) {
+                        Picker("", selection: $settings.namePlateColour) {
+                            ForEach(NamePlate.Colour.allCases, id: \.self) { colour in
+                                Text(word(colour.key)).tag(colour.rawValue)
+                            }
+                        }
+                        .labelsHidden()
+                        .disabled(settings.namePlate == NamePlate.Place.off.rawValue)
+                    }
                 }
 
                 FarmCard(title: word(.cardLooks)) {
@@ -231,6 +248,8 @@ final class SettingsModel: ObservableObject {
     @Published var keepOffCorner: Bool { didSet { store.keepOffCorner = keepOffCorner } }
     @Published var rememberSpot: Bool { didSet { store.rememberSpot = rememberSpot } }
     @Published var followPointer: Bool { didSet { store.followPointer = followPointer } }
+    @Published var namePlate: String { didSet { store.namePlate = namePlate } }
+    @Published var namePlateColour: String { didSet { store.namePlateColour = namePlateColour } }
     @Published var language: String { didSet { store.language = language } }
     @Published var talkingEnabled: Bool { didSet { store.talkingEnabled = talkingEnabled } }
     @Published var modelID: String { didSet { store.modelID = modelID } }
@@ -253,6 +272,8 @@ final class SettingsModel: ObservableObject {
         keepOffCorner = store.keepOffCorner
         rememberSpot = store.rememberSpot
         followPointer = store.followPointer
+        namePlate = store.namePlate
+        namePlateColour = store.namePlateColour
         language = store.language
         talkingEnabled = store.talkingEnabled
         modelID = store.modelID
@@ -274,6 +295,8 @@ final class SettingsModel: ObservableObject {
         keepOffCorner = store.keepOffCorner
         rememberSpot = store.rememberSpot
         followPointer = store.followPointer
+        namePlate = store.namePlate
+        namePlateColour = store.namePlateColour
         language = store.language
         talkingEnabled = store.talkingEnabled
         modelID = store.modelID

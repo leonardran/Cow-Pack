@@ -187,6 +187,13 @@ check(CowWanderer.walkSpeed(forHour: 22) > CowWanderer.walkSpeed(forHour: 14),
 check(CowWanderer.walkSpeed(forHour: 22) >= CowWanderer.walkSpeed(forHour: 2),
       "the evening is not the quickest hour of her day")
 
+let noonShadow = CowWanderer.shadow(forHour: 12)
+let eveningShadow = CowWanderer.shadow(forHour: 18)
+check(noonShadow.length < eveningShadow.length, "her shadow is no longer in the evening than at noon")
+check(noonShadow.width > eveningShadow.width, "her shadow is no thinner at noon than in the evening")
+check(CowWanderer.shadow(forHour: 8).offset < 0, "her morning shadow does not fall away from the morning sun")
+check(CowWanderer.shadow(forHour: 18).offset > 0, "her evening shadow does not fall away from the evening sun")
+
 let quietCorner = CowWanderer.corner(of: cornerArea)
 check(abs(quietCorner.x) == 10, "her napping corner is not at the edge of her part of the desktop")
 check(abs(quietCorner.z) == 5, "her napping corner is not at the edge of her part of the desktop")
