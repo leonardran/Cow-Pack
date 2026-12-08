@@ -10,6 +10,11 @@ import SceneKit
 /// shrinks away a bite at a time as she works through it.
 final class HayBale {
 
+    /// What has been dropped for her: a bale of hay, or a handful of grain she likes better.
+    enum Kind {
+        case hay, grain
+    }
+
     /// The bale itself, kept out of sight until one is dropped.
     let node = SCNNode()
     /// True while a bale is on the desktop.
@@ -35,14 +40,18 @@ final class HayBale {
     /// The red straps holding the bale together, which fall away as she eats it.
     private var straps: [SCNNode] = []
 
-    private static let width: CGFloat = 0.62
-    private static let heightOfBale: CGFloat = 0.34
-    private static let depth: CGFloat = 0.42
-    private static let columns = 3
-    private static let rows = 2
-    private static let layers = 2
+    /// Which of the two it is, and so how it is made and how big it is.
+    let kind: Kind
 
-    init() {
+    private var width: CGFloat { kind == .hay ? 0.62 : 0.38 }
+    private var heightOfBale: CGFloat { kind == .hay ? 0.34 : 0.13 }
+    private var depth: CGFloat { kind == .hay ? 0.42 : 0.34 }
+    private var columns: Int { 3 }
+    private var rows: Int { kind == .hay ? 2 : 2 }
+    private var layers: Int { 2 }
+
+    init(kind: Kind = .hay) {
+        self.kind = kind
         node.name = "hayBale"
         node.isHidden = true
         build()
@@ -171,24 +180,24 @@ final class HayBale {
     // MARK: - The look
 
     private func build() {
-        let chunkWidth = Self.width / CGFloat(Self.columns)
-        let chunkHeight = Self.heightOfBale / CGFloat(Self.rows)
-        let chunkDepth = Self.depth / CGFloat(Self.layers)
+        let chunkWidth = width / CGFloat(columns)
+        let chunkHeight = heightOfBale / CGFloat(rows)
+        let chunkDepth = depth / CGFloat(layers)
         let box = SCNBox(width: chunkWidth, height: chunkHeight, length: chunkDepth, chamferRadius: 0.008)
-        box.firstMaterial = Self.hayMaterial()
+        box.firstMaterial = kind == .hay ? Self.hayMaterial() : Self.grainMaterial()
 
         chunks.removeAll()
         chunkHomes.removeAll()
         straps.removeAll()
 
         // Built from the top down, so the mouthfuls come off the top of the bale first.
-        for row in stride(from: Self.rows - 1, through: 0, by: -1) {
-            for layer in 0..<Self.layers {
-                for column in 0..<Self.columns {
+        for row in stride(from: rows - 1, through: 0, by: -1) {
+            for layer in 0..<layers {
+                for column in 0..<columns {
                     let chunk = SCNNode(geometry: box)
-                    let home = SCNVector3(CGFloat(column) * chunkWidth + chunkWidth / 2 - Self.width / 2,
+                    let home = SCNVector3(CGFloat(column) * chunkWidth + chunkWidth / 2 - width / 2,
                                           CGFloat(row) * chunkHeight + chunkHeight / 2,
-                                          CGFloat(layer) * chunkDepth + chunkDepth / 2 - Self.depth / 2)
+                                          CGFloat(layer) * chunkDepth + chunkDepth / 2 - depth / 2)
                     chunk.position = home
                     node.addChildNode(chunk)
                     chunks.append(chunk)
@@ -197,20 +206,21 @@ final class HayBale {
             }
         }
 
-        // Two red straps round the bale, on the seams between the mouthfuls.
+        // Two red straps round a bale of hay, on the seams between the mouthfuls.
+        guard kind == .hay else { return }
         for side in [-1.0, 1.0] {
-            let strap = Self.makeStrap(at: CGFloat(side) * Self.width / 6)
+            let strap = makeStrap(at: CGFloat(side) * width / 6)
             node.addChildNode(strap)
             straps.append(strap)
         }
     }
 
     /// A strap that goes over the top of the bale, down both ends and under it again.
-    private static func makeStrap(at x: CGFloat) -> SCNNode {
+    private func makeStrap(at x: CGFloat) -> SCNNode {
         let group = SCNNode()
         let thickness: CGFloat = 0.016
         let width: CGFloat = 0.052
-        let material = strapMaterial()
+        let material = Self.strapMaterial()
 
         for y in [thickness / 2, heightOfBale - thickness / 2] {
             let slat = SCNBox(width: width, height: thickness, length: depth + thickness,
@@ -255,6 +265,17 @@ final class HayBale {
             chunk.scale = SCNVector3(1, 1, 1)
             chunk.position = chunkHomes[index]
         }
+    }
+
+    /// A handful of grain: small, golden and a little shiny, unlike the pale straw of hay.
+    private static func grainMaterial() -> SCNMaterial {
+        let material = SCNMaterial()
+        material.lightingModel = .physicallyBased
+        material.diffuse.contents = NSColor(srgbRed: 0.78, green: 0.60, blue: 0.20, alpha: 1)
+        material.roughness.contents = 0.62
+        material.metalness.contents = 0.0
+        material.locksAmbientWithDiffuse = true
+        return material
     }
 
     private static func hayMaterial() -> SCNMaterial {

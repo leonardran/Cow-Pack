@@ -113,6 +113,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         hay.image = NSImage(systemSymbolName: "leaf.fill", accessibilityDescription: nil)
         menu.addItem(hay)
 
+        let grain = NSMenuItem(title: word(.menuGrain), action: #selector(dropGrain), keyEquivalent: "")
+        grain.target = self
+        menu.addItem(grain)
+
+        let ball = NSMenuItem(title: word(.menuBall), action: #selector(dropBall), keyEquivalent: "")
+        ball.target = self
+        menu.addItem(ball)
+
+        let water = NSMenuItem(title: word(.menuWater), action: #selector(dropBucket), keyEquivalent: "")
+        water.target = self
+        menu.addItem(water)
+
         menu.addItem(.separator())
 
         let hide = NSMenuItem(title: word(.menuHide), action: #selector(toggleCow), keyEquivalent: "")
@@ -163,6 +175,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let titles: [(CowStrings.Key, Selector?)] = [
             (.menuTalk, #selector(openTalk)),
             (.menuHay, #selector(dropHay)),
+            (.menuGrain, #selector(dropGrain)),
+            (.menuBall, #selector(dropBall)),
+            (.menuWater, #selector(dropBucket)),
             (.menuHide, hideItem?.action),
             (.menuSettings, #selector(openSettings)),
             (.menuUpdate, #selector(updateCow)),
@@ -254,6 +269,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .hay:
             petView?.dropHay()
             return "Hay! Don't mind if I do."
+        case .grain:
+            petView?.dropGrain()
+            return "Grain! My favourite."
+        case .ball:
+            petView?.dropBall()
+            return "A ball. Let's see where it goes."
+        case .water:
+            petView?.dropBucket()
+            return "Water. Don't mind if I do."
         case .come:
             petView?.comeToPointer()
             return "Coming over."
@@ -401,6 +425,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     // MARK: - Talking to her
+
+    @objc private func dropGrain() {
+        petView?.dropGrain()
+    }
+
+    @objc private func dropBall() {
+        petView?.dropBall()
+    }
+
+    @objc private func dropBucket() {
+        petView?.dropBucket()
+    }
 
     @objc private func openTalk() {
         guard settings.talkingEnabled else { return }

@@ -58,9 +58,12 @@ pull request.
 
 ## Her things
 
-- [ ] **A ball to throw** — drop a ball on the desktop and she brings it back to where it fell from.
-- [ ] **A bucket of water** — put it down and she drinks from it, a gulp at a time.
-- [ ] **A treat of grain** — a handful she likes better than hay, and comes over for twice as fast.
+- [x] **A ball to throw** — drop a ball on the desktop and she brings it back to where it fell from.
+  (built, not yet a release)
+- [x] **A bucket of water** — put it down and she drinks from it, a gulp at a time.
+  (built, not yet a release)
+- [x] **A treat of grain** — a handful she likes better than hay, and comes over for twice as fast.
+  (built, not yet a release)
 - [x] **Calling her by name** — typing her name in her window brings her over, without `/come`.
   (built, not yet a release)
 - [x] **A little mood** — pleased after she has been fed, sleepy late at night, and her lines, her
@@ -71,7 +74,8 @@ pull request.
   you. (built, not yet a release)
 - [x] **Her menu on a right-click** — Control-click (or a right-click) on her opens her menu where
   she stands, without a trip to the menu bar. (built, not yet a release)
-- [ ] **She remembers who petted her** — her next line greets you by the name she was given.
+- [x] **She remembers who petted her** — her next line greets you by the name she was given.
+  (built, not yet a release)
 
 ## Her look
 

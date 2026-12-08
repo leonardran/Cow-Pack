@@ -8,6 +8,15 @@ The build number in the menu bar — *Cow Pack 1.0 (build 46)* — tells you whi
 
 ## Not yet in a release
 
+- **Nothing to play with.** There was hay and there was you, and nothing else on the desktop. A ball
+  can be dropped for her (`/ball` or from her menu), which she walks after and noses along a push at a
+  time until she has brought it back to where it fell, and a bucket of water (`/water`) that she drinks
+  from a gulp at a time while the water in it goes down.
+- **No treat better than hay.** Every bale was the same to her. A handful of grain (`/grain`) is eaten
+  twice as quick as hay, and she trots over to it however near it is.
+- **She forgot the hand that petted her.** A click petted her and nothing came of it. Her next line of
+  her own is about the hand now, and says the name she was given.
+
 - **The bell made no sound.** A bell on her collar had been added but never rung: the view read
   a stride phase that the wanderer never gave it, so every hoof came down in silence. It has its own
   brass ring now, made in memory like her moo, quiet at a walk and brighter at a trot, and it goes

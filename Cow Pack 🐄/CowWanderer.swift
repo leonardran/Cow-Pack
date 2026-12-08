@@ -189,6 +189,20 @@ final class CowWanderer {
         return .plain
     }
 
+    /// Whether the food she is going for suits her better than hay, which she hurries over to.
+    private var hurriesForFood = false
+    /// Where the ball is, while she is walking after it to nose it along.
+    var playPoint: (x: Float, z: Float)?
+    /// True while she is at the ball, up to her nose in it.
+    var isPlaying: Bool { playPoint != nil }
+    /// How much of a nose she has on the ball, for the pose.
+    private var playAmount: Float = 0
+    /// Where the bucket is, while she is walking over to drink from it.
+    var drinkPoint: (x: Float, z: Float)?
+    /// How much of the water she has drunk, from 0 to 1, and whether she is at it now.
+    private(set) var drunk: Float = 0
+    private(set) var isDrinking = false
+
     /// The bales lying on the desktop, so she can step over one that lands in her way.
     var bales: [(x: Float, z: Float)] = []
     /// A short wait after a hop, so she does not bounce along a row of them.
@@ -359,6 +373,7 @@ final class CowWanderer {
         talkRemaining = max(0, talkRemaining - delta)
         talkLook = max(0, talkLook - delta)
         pleasedRemaining = max(0, pleasedRemaining - delta)
+        playAmount += ((playPoint != nil || drinkPoint != nil ? 1 : 0) - playAmount) * min(1, delta * 4)
         talkAmount += ((talkRemaining > 0 ? 1 : 0) - talkAmount) * min(1, delta * 6)
         eatAmount += ((isEating ? 1 : 0) - eatAmount) * min(1, delta * 5)
         // How long she has been up and about, for the nap she takes in the corner after a while.
@@ -565,6 +580,41 @@ final class CowWanderer {
                 let facing = steer(towards: atan2(dx, dz), delta: delta)
                 goalSpeed = trotSpeed * max(0, facing) * min(1, distance / 0.6)
             }
+        } else if let play = playPoint {
+            // The ball: she walks after it and noses it along.
+            let dx = play.x - x
+            let dz = play.z - z
+            let distance = (dx * dx + dz * dz).squareRoot()
+            if distance > 0.42 {
+                let facing = steer(towards: atan2(dx, dz), delta: delta)
+                goalSpeed = walkSpeed * max(0, facing) * min(1, distance / 0.5)
+            } else {
+                goalSpeed = 0
+                _ = steer(towards: atan2(dx, dz), delta: delta)
+            }
+        } else if let drink = drinkPoint {
+            // The bucket: she walks over to it, and then drinks with her head down.
+            let dx = drink.x - x
+            let dz = drink.z - z
+            let distance = (dx * dx + dz * dz).squareRoot()
+            isDrinking = false
+            if distance > 0.5 {
+                let facing = steer(towards: atan2(dx, dz), delta: delta)
+                goalSpeed = walkSpeed * max(0, facing) * min(1, distance / 0.5)
+            } else {
+                // Standing at the pail, taking a gulp at a time.
+                goalSpeed = 0
+                _ = steer(towards: atan2(dx, dz), delta: delta)
+                isDrinking = true
+                drunk = min(1, drunk + delta / 9)
+                if drunk >= 1 {
+                    drinkPoint = nil
+                    isDrinking = false
+                    // Done: up comes her head, and she is pleased with the drink.
+                    restRemaining = 0.6
+                    pleasedRemaining = 45
+                }
+            }
         } else if let food = foodPoint {
             // Over to the bale, and then head down over it for a few bites.
             let dx = food.x - x
@@ -572,8 +622,9 @@ final class CowWanderer {
             let distance = (dx * dx + dz * dz).squareRoot()
             if distance > 0.55 {
                 let facing = steer(towards: atan2(dx, dz), delta: delta)
-                // Hay a long way off: she trots over to it rather than ambling the whole way.
-                let pace = distance > 2.5 ? trotSpeed * 0.85 : walkSpeed
+                // Hay a long way off, or a treat she likes better: she trots over to it rather than
+                // ambling the whole way.
+                let pace = distance > 2.5 || hurriesForFood ? trotSpeed * 0.85 : walkSpeed
                 goalSpeed = pace * max(0, facing) * min(1, distance / 0.6)
                 isEating = false
             } else {
@@ -583,7 +634,8 @@ final class CowWanderer {
                 isEating = true
                 _ = steer(towards: atan2(dx, dz), delta: delta)
 
-                bitePhase += delta / Self.biteLength
+                // A treat of grain is eaten twice as quick as a mouthful of hay.
+                bitePhase += delta / Self.biteLength * (hurriesForFood ? 2 : 1)
                 if bitePhase >= 1 {
                     bitePhase -= 1
                     bitesDone += 1
@@ -593,6 +645,7 @@ final class CowWanderer {
                 if bitesDone >= Int(Self.bitesPerBale) {
                     foodPoint = nil
                     isEating = false
+                    hurriesForFood = false
                     // A bale eaten: she is pleased with herself for a while after.
                     pleasedRemaining = 60
                     walksNext = true
@@ -943,8 +996,10 @@ final class CowWanderer {
 
     /// There is a bale of hay on the desktop: she goes over and eats it, a bite at a time. A bale
     /// she has already started on is picked up where she left off.
-    func seeFood(at point: (x: Float, z: Float), alreadyEaten: Float = 0) {
+    func seeFood(at point: (x: Float, z: Float), alreadyEaten: Float = 0,
+                 hurrying: Bool = false) {
         guard !isSleepingWithMac, !isDragging, !isFlying else { return }
+        hurriesForFood = hurrying
         foodPoint = (min(max(point.x, area.minX), area.maxX),
                      min(max(point.z, area.minZ), area.maxZ))
         eaten = min(0.75, max(0, alreadyEaten))
@@ -988,6 +1043,50 @@ final class CowWanderer {
         sniffRemaining = 0
         sniffPoint = nil
         restRemaining = 0.5
+    }
+
+    /// A ball is on the desktop: she walks after it, and noses it along when she reaches it.
+    func play(with point: (x: Float, z: Float)) {
+        guard !isSleepingWithMac, !isDragging, !isFlying else { return }
+        playPoint = (min(max(point.x, area.minX), area.maxX),
+                     min(max(point.z, area.minZ), area.maxZ))
+        foodPoint = nil
+        callPoint = nil
+        idle = nil
+        idleRemaining = 0
+        route.removeAll()
+        snacksGone()
+    }
+
+    /// The bucket is on the desktop: she walks over to drink from it.
+    func drink(from point: (x: Float, z: Float)) {
+        guard !isSleepingWithMac, !isDragging, !isFlying else { return }
+        drinkPoint = (min(max(point.x, area.minX), area.maxX),
+                      min(max(point.z, area.minZ), area.maxZ))
+        drunk = 0
+        isDrinking = false
+        foodPoint = nil
+        callPoint = nil
+        playPoint = nil
+        idle = nil
+        idleRemaining = 0
+        route.removeAll()
+        snacksGone()
+    }
+
+    /// The ball or the bucket is gone: she stops going for it.
+    func treatGone() {
+        playPoint = nil
+        drinkPoint = nil
+        isDrinking = false
+        route.removeAll()
+        restRemaining = 0.4
+    }
+
+    private func snacksGone() {
+        sniffRemaining = 0
+        sniffPoint = nil
+        restRemaining = 0
     }
 
     /// You called her: she turns towards the spot and trots over to it.
@@ -1334,6 +1433,8 @@ final class CowWanderer {
         cow.headTilt = headTilt + pose.headPitch - 0.14 * trotAmount - 0.10 * talkAmount
             + sin(clock * 8.5) * 0.025 * talkAmount
             + noseDown * 0.58 * eatAmount
+            + playAmount * 0.22
+            + (isDrinking ? 0.34 + sin(clock * 7.5) * 0.05 : 0)
             + sin(clock * 9.5) * 0.05 * chewAmount * eatAmount
             + (neckSpring.value + headSpring.value) * airborne
             + sin(clock * 5.2) * 0.12 * danceAmount

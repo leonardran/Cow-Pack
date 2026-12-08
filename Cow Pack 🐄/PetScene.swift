@@ -25,6 +25,9 @@ final class PetScene {
     let calfShadowNode = SCNNode()
     /// The bales of hay dropped for her.
     let hay: HayField
+    /// The ball she plays with, and the bucket she drinks from.
+    let ball = Ball()
+    let bucket = Bucket()
     let cameraNode = SCNNode()
     let camera = SCNCamera()
 
@@ -37,6 +40,8 @@ final class PetScene {
         buildShadow()
         buildCalfShadow()
         scene.rootNode.addChildNode(cow.root)
+        scene.rootNode.addChildNode(ball.node)
+        scene.rootNode.addChildNode(bucket.node)
     }
 
     /// Swaps the cow on the desktop for another look, keeping everything else in place.

@@ -36,6 +36,8 @@ final class PetSceneView: SCNView {
     private var savedSpotTicks = 0
     /// Whether she has been put where she belongs for this launch, once her area is known.
     private var didPlaceHer = false
+    /// Whether a click has petted her since her last line of her own.
+    private var wasPetted = false
     /// The mood she was in the last time it was looked at, so a change can be said out loud.
     private var lastMood: CowWanderer.Mood = .plain
     private var settings: CowSettings?
@@ -196,6 +198,7 @@ final class PetSceneView: SCNView {
         updateMood()
         updateShadow()
         updateHay(delta: delta)
+        updateTreats(delta: delta)
         updateQuestions(delta: delta)
         updateClickThrough()
         updateFrameRate()
@@ -301,13 +304,94 @@ final class PetSceneView: SCNView {
 
         targetBale = nearest
         wanderer.seeFood(at: (Float(nearest.node.position.x), Float(nearest.node.position.z)),
-                         alreadyEaten: nearest.eaten)
+                         alreadyEaten: nearest.eaten, hurrying: nearest.kind == .grain)
     }
 
     private static func distance(from point: SCNVector3, to other: SCNVector3) -> CGFloat {
         let dx = point.x - other.x
         let dz = point.z - other.z
         return (dx * dx + dz * dz).squareRoot()
+    }
+
+    /// The ball and the bucket: how they fall and roll, and her part in them.
+    private func updateTreats(delta: Float) {
+        let ball = petScene.ball
+        ball.update(delta: delta)
+        petScene.bucket.update(delta: delta)
+
+        guard !wanderer.isSleepingWithMac, !wanderer.isEating else { return }
+
+        // The ball: she walks after it, noses it along, and it is brought back to where it fell.
+        if ball.isOut, !ball.isHeld {
+            let here = wanderer.position
+            let spot = ball.spot
+            let distance = Self.distance(from: SCNVector3(CGFloat(spot.x), 0, CGFloat(spot.z)), to: here)
+            wanderer.playPoint = spot
+            if distance < 0.5, ball.pushes < 3, !ball.isRolling {
+                // She has reached it: it rolls off away from her nose.
+                let away = atan2(Float(here.x) - spot.x, Float(here.z) - spot.z)
+                ball.push(towards: away + Float.random(in: -0.6...0.6))
+            } else if ball.pushes >= 3 {
+                if ball.isHome {
+                    // Back where it fell: she has brought it home, and leaves it lying there.
+                    ball.settle()
+                    wanderer.playPoint = nil
+                } else {
+                    ball.rollHome()
+                }
+            }
+        } else if wanderer.playPoint != nil {
+            wanderer.playPoint = nil
+        }
+
+        // The bucket: she walks over and drinks, a gulp at a time.
+        if petScene.bucket.isOut, petScene.bucket.water > 0.001 {
+            if !wanderer.isDrinking {
+                wanderer.drink(from: petScene.bucket.spot)
+            }
+            if wanderer.isDrinking {
+                petScene.bucket.drink(delta * 0.055)
+            }
+        } else if wanderer.drinkPoint != nil {
+            wanderer.treatGone()
+        }
+    }
+
+    /// Puts a ball on the desktop for her, a little way from where she is.
+    @discardableResult
+    func dropBall() -> Bool {
+        guard isCowVisible else { return false }
+        petScene.ball.drop(at: spotInFront())
+        return true
+    }
+
+    /// Drops a handful of grain for her, which she likes better than hay and comes for twice as fast.
+    @discardableResult
+    func dropGrain() -> Bool {
+        guard isCowVisible else { return false }
+        let bale = petScene.hay.drop(at: spotInFront(), kind: .grain)
+        targetBale = bale
+        wanderer.seeFood(at: (Float(bale.node.position.x), Float(bale.node.position.z)),
+                         alreadyEaten: bale.eaten, hurrying: true)
+        return true
+    }
+
+    /// Puts a bucket of water down for her, a little way from where she is.
+    @discardableResult
+    func dropBucket() -> Bool {
+        guard isCowVisible else { return false }
+        petScene.bucket.drop(at: spotInFront())
+        return true
+    }
+
+    /// A spot on the desktop a little way from her, where something new is put down.
+    private func spotInFront() -> (x: Float, z: Float) {
+        let here = wanderer.position
+        let area = wanderer.area
+        let ahead = wanderer.heading
+        let x = min(max(Float(here.x) + sin(ahead) * 2.2, area.minX), area.maxX)
+        let z = min(max(Float(here.z) + cos(ahead) * 2.2, area.minZ), area.maxZ)
+        return (x, z)
     }
 
     /// You are back: she wakes, stretches, and greets you once the stretch has started.
@@ -346,6 +430,13 @@ final class PetSceneView: SCNView {
         guard talkingEnabled, !wanderer.isEating, !wanderer.isMoving, !wanderer.isTalking,
               !wanderer.isSleepingWithMac, isCowVisible, !isDraggingCow else { return }
 
+        // Petted since her last line: the next one is about the hand, and uses her own name.
+        if wasPetted {
+            wasPetted = false
+            wanderer.say(CowChatter.pettedLine(dutch: settings?.speaksDutch ?? false,
+                                              name: settings?.name ?? ""))
+            return
+        }
         wanderer.say(CowChatter.question(dutch: settings?.speaksDutch ?? false))
     }
 
@@ -828,6 +919,7 @@ final class PetSceneView: SCNView {
         // A click that never turned into a drag pets her, and talks to her when that is allowed.
         if !wasFlying {
             wanderer.pet()
+            wasPetted = true
             if talkingEnabled { onTalk?() }
         }
     }

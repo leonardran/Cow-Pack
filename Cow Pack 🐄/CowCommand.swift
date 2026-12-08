@@ -8,7 +8,7 @@ import Foundation
 /// The commands you can give her, typed into her window with a slash.
 enum CowCommand {
 
-    case moo, dance, sleep, sit, stand, hay, come, hide, show, quiet, loud, settings, quit, help
+    case moo, dance, sleep, sit, stand, hay, grain, ball, water, come, hide, show, quiet, loud, settings, quit, help
     case time, date, calc(String), note(String), notes, forget(Int), remind(String), reminders
     case unknown(String)
 
@@ -29,6 +29,9 @@ enum CowCommand {
         case "sit", "zit": return .sit
         case "stand", "sta", "wake", "wakker": return .stand
         case "hay", "hooi", "food", "eten": return .hay
+        case "grain", "graan", "korrel", "treat", "snoep": return .grain
+        case "ball", "bal": return .ball
+        case "water", "drink", "drinken", "emmer": return .water
         case "come", "kom": return .come
         case "hide", "verstop": return .hide
         case "show", "toon": return .show
@@ -90,6 +93,12 @@ enum CowCommand {
         Entry(command: "/sleep", summary: "she lies down to sleep", dutch: "ze gaat liggen slapen"),
         Entry(command: "/stand", summary: "she gets up again", dutch: "ze staat weer op"),
         Entry(command: "/hay", summary: "drop a bale for her", dutch: "leg een baal hooi voor haar neer"),
+        Entry(command: "/grain", summary: "drop a handful of grain she likes better than hay",
+              dutch: "leg een handvol graan neer waar ze dol op is"),
+        Entry(command: "/ball", summary: "drop a ball for her to nose back",
+              dutch: "leg een bal voor haar neer"),
+        Entry(command: "/water", summary: "put a bucket of water down for her",
+              dutch: "zet een emmer water voor haar neer"),
         Entry(command: "/come", summary: "she trots over to the mouse", dutch: "ze draaft naar de muis"),
         Entry(command: "/quiet", summary: "her mooing off", dutch: "haar geloei uit"),
         Entry(command: "/loud", summary: "her mooing on again", dutch: "haar geloei weer aan"),

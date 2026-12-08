@@ -101,6 +101,20 @@ enum CowChatter {
             from: "birthday-\(dutch)")
     }
 
+    /// Her next line of her own, after a click has petted her: she says the name she was given.
+    static func pettedLine(dutch: Bool, name: String) -> String {
+        let called = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let who = called.isEmpty ? (dutch ? "ik" : "I") : called
+        return pick(dutch
+            ? ["Dat was fijn, die aaien. \(who) vond het heerlijk.",
+               "\(who) is nog nat van de hand. Dank je wel.",
+               "Aangeraakt! \(who) staat er nog van te glunderen."]
+            : ["That was nice, being petted. \(who) liked that.",
+               "\(who) can still feel the hand. Thank you.",
+               "Petted! \(who) is still glowing about it."],
+            from: "petted-\(dutch)")
+    }
+
     /// A line about how she feels, for when her mood has just changed.
     static func moodLine(_ mood: CowWanderer.Mood, dutch: Bool, name: String) -> String {
         switch mood {

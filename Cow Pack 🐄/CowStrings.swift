@@ -28,7 +28,7 @@ enum CowStrings {
         case thinkingNone, thinkingExact, thinkingPartial
 
         // The menu bar.
-        case menuTalk, menuHay, menuHide, menuShow, menuSettings, menuUpdate, menuQuit
+        case menuTalk, menuHay, menuGrain, menuBall, menuWater, menuHide, menuShow, menuSettings, menuUpdate, menuQuit
         case doingPrefix, doingWithName
     }
 
@@ -163,6 +163,9 @@ enum CowStrings {
 
         case .menuTalk: return "Talk to Her…"
         case .menuHay: return "Drop Hay"
+        case .menuGrain: return "Drop Grain"
+        case .menuBall: return "Drop a Ball"
+        case .menuWater: return "Put Down Water"
         case .menuHide: return "Hide Cow"
         case .menuShow: return "Bring Cow Back"
         case .menuSettings: return "Settings…"
@@ -227,6 +230,9 @@ enum CowStrings {
 
         case .menuTalk: return "Praat met haar…"
         case .menuHay: return "Hooi neerleggen"
+        case .menuGrain: return "Graan neerleggen"
+        case .menuBall: return "Een bal neerleggen"
+        case .menuWater: return "Water neerzetten"
         case .menuHide: return "Verstop de koe"
         case .menuShow: return "Haal de koe terug"
         case .menuSettings: return "Instellingen…"

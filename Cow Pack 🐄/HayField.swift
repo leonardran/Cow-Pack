@@ -21,8 +21,8 @@ final class HayField {
 
     /// Drops another bale at a spot on the desktop, falling towards it from above.
     @discardableResult
-    func drop(at point: (x: Float, z: Float)) -> HayBale {
-        let bale = HayBale()
+    func drop(at point: (x: Float, z: Float), kind: HayBale.Kind = .hay) -> HayBale {
+        let bale = HayBale(kind: kind)
         root.addChildNode(bale.node)
         bales.append(bale)
 
