@@ -8,6 +8,27 @@ The build number in the menu bar — *Cow Pack 1.0 (build 46)* — tells you whi
 
 ## Not yet in a release
 
+- **Two names at once.** Her old name tag was still drawn above her head when the new plate came
+  in, so she wore two names: one above her head and one at her collar. The old tag is gone; the
+  plate on the settings page is her only name now.
+- **The name plate was in her face and in her chest.** Her ears reach 1.81 up in her own space,
+  so the plate set 1.52 up was in her head, and the collar one, 0.42 out, was inside her chest.
+  The tag above hangs at 1.95 now, and the collar tag at 0.95 in front of her chest.
+- **The kept-off corner was the wrong corner.** It was the far side of the desktop, not the bottom
+  right where the Dock is: the ground nearest the screen is her greatest z, not her smallest. She
+  keeps off the Dock corner now, and she and her calf are stepped back out of it if their walk
+  drifts in.
+- **The size slider rebuilt her for every point of the drag.** Her model was read from its file
+  again each time the thumb moved, so the drag stuttered. It is rebuilt once, when the slider is
+  let go.
+- **The settings page did not fit its window.** The page is 520 points tall and its window was
+  400, so its bottom sections were behind a scroll. The window is 520 high now.
+- **A pail dropped from the menu stayed in the hand**, and an empty one carried about vanished
+  from it after forty seconds. Dropping it lets it go, and a pail in the hand no longer vanishes.
+- **The ball was never taken away.** Once it had been brought home it was settled again on every
+  frame, which reset its wait, so it lay on the desktop for good and she stood over it. It is
+  settled once, so it rests and is taken away, and she walks on; it also rolls home to the very
+  spot it fell on, rather than stopping just short for good.
 - **Water nobody could see.** The pail was a solid cylinder, so the water it held was hidden behind
   the pail's own wall: a bucket that looked as though it had nothing in it, and a cow drinking from
   nothing. The pail is an open wall, with a bottom under it, and the water comes up to just under

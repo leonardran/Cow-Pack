@@ -1400,7 +1400,23 @@ final class CowWanderer {
         let wasOutside = clampedX != x || clampedZ != z
         x = clampedX
         z = clampedZ
-        guard wasOutside, !isDragging else { return }
+        guard !isDragging else { return }
+
+        // A corner she keeps off is stepped out of, rather than stood in: a walk that drifts
+        // across it is put back on its edge.
+        if let keepOut, !isFlying {
+            let out = Self.outside(keepOut, x, z)
+            if out.x != x || out.z != z {
+                x = out.x
+                z = out.z
+                idle = nil
+                idleRemaining = 0
+                route.removeAll()
+                restRemaining = 0
+            }
+        }
+
+        guard wasOutside else { return }
 
         // Reached a screen edge: head back towards the middle, but let the steering do the
         // turning so the cow never snaps round in a single frame.

@@ -52,6 +52,8 @@ final class Calf {
     /// Follows her mother about the desktop, and moos now and then.
     func update(delta: Float, mother: CowWanderer) {
         wanderer.area = mother.area
+        // A corner her mother keeps off is stepped around by the calf too.
+        wanderer.keepOut = mother.keepOut
         wanderer.follow = (Float(mother.position.x), Float(mother.position.z))
         wanderer.update(delta: delta)
 

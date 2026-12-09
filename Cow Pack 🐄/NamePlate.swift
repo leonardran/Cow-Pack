@@ -95,10 +95,12 @@ final class NamePlate {
     }
 
     /// Puts the plate where the settings ask for it, in the air above her or down at her collar.
-    func place(_ where: Place, on root: SCNNode, at point: SCNVector3, scale: CGFloat, heading: Float) {
+    func place(_ where: Place, at point: SCNVector3, scale: CGFloat, heading: Float) {
         guard `where` != .off, !node.isHidden else { return }
-        let up = `where` == .above ? 1.52 : 0.95
-        let forward = `where` == .above ? 0 : 0.42
+        // Above her ears, which are the top of her head; at her collar, the tag hangs in front
+        // of her chest rather than inside it.
+        let up = `where` == .above ? 1.95 : 1.05
+        let forward = `where` == .above ? 0 : 0.95
         node.position = SCNVector3(point.x + CGFloat(sin(heading)) * forward * scale,
                                    point.y + up * scale,
                                    point.z + CGFloat(cos(heading)) * forward * scale)

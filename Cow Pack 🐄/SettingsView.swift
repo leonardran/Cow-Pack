@@ -78,18 +78,25 @@ struct SettingsView: View {
                     }
                     FarmRow(label: word(.sizeLabel)) {
                         HStack(spacing: 8) {
-                            Slider(value: $settings.sizeScale,
-                                   in: CowSize.smallest...CowSize.largest)
+                            Slider(value: Binding(get: { settings.sizeDraft ?? settings.sizeScale },
+                                                  set: { settings.sizeDraft = $0 }),
+                                   in: CowSize.smallest...CowSize.largest,
+                                   onEditingChanged: { editing in
+                                       guard !editing, let size = settings.sizeDraft else { return }
+                                       settings.sizeScale = size
+                                       settings.sizeDraft = nil
+                                   })
                                 .frame(width: 168)
                             // The quick stops, in a menu, so five names never wrap across the row.
                             Menu {
                                 ForEach(CowSize.all, id: \.id) { stop in
                                     Button(CowStrings.sizeTitle(stop, dutch: dutch)) {
                                         settings.sizeScale = stop.scale
+                                        settings.sizeDraft = nil
                                     }
                                 }
                             } label: {
-                                Text(CowSize.label(for: settings.sizeScale))
+                                Text(CowSize.label(for: settings.sizeDraft ?? settings.sizeScale))
                                     .font(.system(.caption, design: .rounded).monospacedDigit())
                                     .foregroundStyle(Farm.barn)
                             }
@@ -239,6 +246,9 @@ struct SettingsView: View {
 final class SettingsModel: ObservableObject {
     @Published var name: String { didSet { store.name = name } }
     @Published var sizeScale: CGFloat { didSet { store.sizeScale = sizeScale } }
+    /// Her size while the slider is being dragged, so the model is rebuilt when it is let go of
+    /// rather than once for every point the thumb passes over.
+    @Published var sizeDraft: CGFloat?
     @Published var mooEnabled: Bool { didSet { store.mooEnabled = mooEnabled } }
     @Published var modelTurn: Int { didSet { store.modelTurn = modelTurn } }
     @Published var modelScale: Double { didSet { store.modelScale = modelScale } }

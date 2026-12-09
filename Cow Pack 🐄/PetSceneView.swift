@@ -21,6 +21,8 @@ final class PetSceneView: SCNView {
     private var isDraggingCow = false
     private var needsAreaUpdate = true
     private var calibrationAttempts = 0
+    /// True once she has been put where she was left, so a resize never moves her back there.
+    private var placedForTheDay = false
     private let moo = MooEngine()
     /// What she says is read out in the Mac's own voice, when her settings ask for it.
     private let voice = CowVoice()
@@ -326,21 +328,23 @@ final class PetSceneView: SCNView {
 
         // The ball: she walks after it, noses it along, and it is brought back to where it fell.
         if ball.isOut, !ball.isHeld {
-            let here = wanderer.position
-            let spot = ball.spot
-            let distance = Self.distance(from: SCNVector3(CGFloat(spot.x), 0, CGFloat(spot.z)), to: here)
-            wanderer.playPoint = spot
-            if distance < 0.5, ball.pushes < ball.plays, !ball.isRolling, !ball.isInTheAir {
-                // She has reached it: it rolls off away from her nose, and she hops after it.
-                let away = atan2(Float(here.x) - spot.x, Float(here.z) - spot.z)
-                ball.push(towards: away + Float.random(in: -0.6...0.6))
-                wanderer.kick()
-            } else if ball.pushes >= ball.plays {
-                if ball.isHome {
-                    // Back where it fell: she has brought it home, and leaves it lying there.
-                    ball.settle()
-                    wanderer.playPoint = nil
-                } else {
+            if ball.pushes >= ball.plays, ball.isHome {
+                // Back where it fell: it is left lying there, and she walks on rather than
+                // standing over it until it is taken away.
+                if ball.isRolling { ball.settle() }
+                wanderer.playPoint = nil
+            } else {
+                let here = wanderer.position
+                let spot = ball.spot
+                let distance = Self.distance(from: SCNVector3(CGFloat(spot.x), 0, CGFloat(spot.z)),
+                                              to: here)
+                wanderer.playPoint = spot
+                if distance < 0.5, ball.pushes < ball.plays, !ball.isRolling, !ball.isInTheAir {
+                    // She has reached it: it rolls off away from her nose, and she hops after it.
+                    let away = atan2(Float(here.x) - spot.x, Float(here.z) - spot.z)
+                    ball.push(towards: away + Float.random(in: -0.6...0.6))
+                    wanderer.kick()
+                } else if ball.pushes >= ball.plays, !ball.isRolling, !ball.isInTheAir {
                     ball.rollHome()
                 }
             }
@@ -480,13 +484,18 @@ final class PetSceneView: SCNView {
     }
 
     /// Starts her where she was left, and keeps her off a corner if the settings ask for one.
+    /// The spot is only taken once, at the first calibration: the desktop being resized or a screen
+    /// coming and going must not carry her back to where she was left last.
     private func placeHerForTheDay() {
         guard let settings else { return }
-        if settings.rememberSpot {
-            let defaults = UserDefaults.standard
-            if defaults.object(forKey: Self.spotX) != nil {
-                wanderer.start(at: (Float(defaults.double(forKey: Self.spotX)),
-                                    Float(defaults.double(forKey: Self.spotZ))))
+        if !placedForTheDay {
+            placedForTheDay = true
+            if settings.rememberSpot {
+                let defaults = UserDefaults.standard
+                if defaults.object(forKey: Self.spotX) != nil {
+                    wanderer.start(at: (Float(defaults.double(forKey: Self.spotX)),
+                                        Float(defaults.double(forKey: Self.spotZ))))
+                }
             }
         }
         applyKeepOff(settings)
@@ -504,7 +513,7 @@ final class PetSceneView: SCNView {
         let depth = (area.maxZ - area.minZ) * 0.32
         // The bottom right corner, where the Dock and its icons are.
         wanderer.keepOut = CowWanderer.Area(minX: area.maxX - width, maxX: area.maxX,
-                                            minZ: area.minZ, maxZ: area.minZ + depth)
+                                            minZ: area.maxZ - depth, maxZ: area.maxZ)
     }
 
     /// Slower in the morning, quicker in the evening.
@@ -546,7 +555,6 @@ final class PetSceneView: SCNView {
         }
 
         petScene.cow.setModelNudge(turnDegrees: Double(settings.modelTurn), scale: CGFloat(settings.modelScale))
-        petScene.cow.setName(settings.name)
         applyKeepOff(settings)
         applyHourlyPace()
         wanderer.followsPointer = settings.followPointer
@@ -579,7 +587,9 @@ final class PetSceneView: SCNView {
             return
         }
         plate.show(settings.name, colour: NamePlate.Colour(rawValue: settings.namePlateColour) ?? .cream)
-        plate.place(place, on: petScene.scene.rootNode, at: wanderer.position,
+        let liftHeight = wanderer.lift * Float(wanderer.figureScale) * 0.62
+        plate.place(place,
+                    at: SCNVector3(wanderer.position.x, CGFloat(liftHeight), wanderer.position.z),
                     scale: wanderer.figureScale, heading: wanderer.heading)
     }
 

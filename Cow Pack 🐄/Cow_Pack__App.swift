@@ -232,9 +232,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             settingsModel = model
 
             let hosting = NSHostingView(rootView: SettingsView(settings: model))
-            hosting.frame = NSRect(x: 0, y: 0, width: 460, height: 400)
+            hosting.frame = NSRect(x: 0, y: 0, width: 460, height: 520)
 
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 400),
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 520),
                                   styleMask: [.titled, .closable, .miniaturizable],
                                   backing: .buffered,
                                   defer: false)

@@ -44,8 +44,6 @@ final class CowModel {
     private(set) var legRestAngles: [SCNVector3] = []
     /// The little Z's that drift up while the cow sleeps.
     let zMarks: [SCNNode]
-    /// The name plate that floats above her, once she has been given a name.
-    private let nameTag = SCNNode()
     /// The bubble she talks in, floating above her head.
     private let speech = SCNNode()
     /// How solid the bubble is drawn: the wanderer fades it in and out.
@@ -78,11 +76,6 @@ final class CowModel {
         root.addChildNode(rig)
         rig.addChildNode(figure)
 
-        nameTag.name = "namePlate"
-        nameTag.isHidden = true
-        nameTag.constraints = [SCNBillboardConstraint()]
-        root.addChildNode(nameTag)
-
         speech.constraints = [SCNBillboardConstraint()]
         speech.opacity = 0
         speech.renderingOrder = 20
@@ -99,7 +92,6 @@ final class CowModel {
     func setScale(_ factor: CGFloat) {
         baseScale = factor
         applyFigureScale()
-        layoutNameTag()
         layoutSpeech()
     }
 
@@ -132,36 +124,6 @@ final class CowModel {
 
     /// How many pixels of a drawn bubble make one scene unit.
     private static let bubblePointsPerUnit: CGFloat = 200
-
-    /// Gives her a name, shown on a small plate floating above her; no name, no plate.
-    func setName(_ name: String) {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let image = CowTextures.nameTag(trimmed) else {
-            nameTag.isHidden = true
-            nameTag.geometry = nil
-            return
-        }
-
-        let plane = SCNPlane(width: 1.1, height: 0.275)
-        let material = SCNMaterial()
-        material.lightingModel = .constant
-        material.diffuse.contents = image
-        material.blendMode = .alpha
-        material.writesToDepthBuffer = false
-        material.isDoubleSided = true
-        plane.firstMaterial = material
-
-        nameTag.geometry = plane
-        nameTag.isHidden = false
-        layoutNameTag()
-    }
-
-    /// The plate hangs just above her head and grows with her.
-    private func layoutNameTag() {
-        let scale = max(0.80, figureScale)
-        nameTag.scale = SCNVector3(scale, scale, scale)
-        nameTag.position = SCNVector3(0, CGFloat(Size.height) * figureScale + 0.30, 0)
-    }
 
     /// How big she is drawn, which the name plate follows.
     private var figureScale: CGFloat { baseScale * nudge }

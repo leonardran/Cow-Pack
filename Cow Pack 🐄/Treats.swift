@@ -96,8 +96,18 @@ final class Ball {
             return
         }
         rollSpeed = max(0, rollSpeed - delta * 1.15)
-        let x = Float(node.position.x) + sin(rollHeading) * rollSpeed * delta
-        let z = Float(node.position.z) + cos(rollHeading) * rollSpeed * delta
+        var x = Float(node.position.x) + sin(rollHeading) * rollSpeed * delta
+        var z = Float(node.position.z) + cos(rollHeading) * rollSpeed * delta
+        if didRollHome {
+            let dx = home.x - x
+            let dz = home.z - z
+            if (dx * dx + dz * dz).squareRoot() < 0.06 {
+                // Home: it stops on the very spot it fell on, rather than rolling past it.
+                x = home.x
+                z = home.z
+                rollSpeed = 0
+            }
+        }
         spot = (x, z)
         node.position = SCNVector3(CGFloat(x), CGFloat(Self.restHeight), CGFloat(z))
         // The skin turns by the distance covered, so the ball rolls rather than sliding.
@@ -148,7 +158,9 @@ final class Ball {
         let distance = (dx * dx + dz * dz).squareRoot()
         guard distance > 0.05 else { return }
         rollHeading = atan2(dx, dz)
-        rollSpeed = max(0.6, min(2.2, distance * 1.6))
+        // The speed that brings it to a stop exactly where it fell, since the grass slows it by
+        // 1.15 a second: a sprint that ends short leaves it lying away from home for good.
+        rollSpeed = max(0.6, min(2.6, (distance * 2.3).squareRoot()))
         didRollHome = true
     }
 
@@ -279,6 +291,9 @@ final class Bucket {
         restRemaining = 0
         spot = point
         setWater(1)
+        isHeld = false
+        speedX = 0
+        speedZ = 0
         node.position = SCNVector3(CGFloat(point.x), CGFloat(height), CGFloat(point.z))
         node.eulerAngles = SCNVector3(0, CGFloat(Float.random(in: 0...(2 * .pi))), 0)
 
@@ -315,8 +330,8 @@ final class Bucket {
             return
         }
 
-        // Empty and left alone, it is taken away after a while.
-        guard water <= 0.001 else { return }
+        // Empty and left alone, it is taken away after a while; carried, it stays in the hand.
+        guard water <= 0.001, !isHeld else { return }
         restRemaining += delta
         if restRemaining > 40 {
             hide()
@@ -430,10 +445,11 @@ final class Bucket {
         let surface = SCNCylinder(radius: Self.radius * 0.84, height: Self.depth * 0.8)
         let water = SCNMaterial()
         water.lightingModel = .physicallyBased
-        water.diffuse.contents = NSColor(srgbRed: 0.30, green: 0.52, blue: 0.72, alpha: 0.85)
+        water.diffuse.contents = NSColor(srgbRed: 0.26, green: 0.50, blue: 0.74, alpha: 0.92)
         water.roughness.contents = 0.08
         water.metalness.contents = 0.0
-        water.transparency = 0.75
+        // Solid enough to be seen against the metal it sits in, and still see-through.
+        water.transparency = 0.85
         surface.firstMaterial = water
         waterNode.geometry = surface
 
