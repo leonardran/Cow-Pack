@@ -8,6 +8,12 @@ The build number in the menu bar — *Cow Pack 1.0 (build 46)* — tells you whi
 
 ## Not yet in a release
 
+- **A name plate the size of a sign.** The plate was drawn in scene units from a 17 point font, and
+  a scene unit is a hundred points, so the name came out seventeen units tall: a giant pale sign
+  lying across the desktop, with a plate behind it three hundred points wide. The name is written at
+  one point and scaled down to eleven points tall now, on a plate of fifty-five points: a small tag
+  above her head or at her collar.
+
 - **A bell rang with every step.** A brass bell on her collar rang once for each hoof that came
   down, four to a stride, over everything else on the desktop. It makes no sound at all now: her
   own moo is the only thing she says as she goes about, deeper and rounder than it was, and the

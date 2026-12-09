@@ -54,8 +54,10 @@ final class NamePlate {
     private var written = ""
     private var colour: Colour = .cream
 
-    /// How big the plate is, in scene units.
-    private static let height: CGFloat = 0.26
+    /// How tall the name on the plate is, in scene units: about as tall as her hoof.
+    private static let textHeight: CGFloat = 0.11
+    /// How thick the plate is around the name, so the letters have a little room.
+    private static let margin: CGFloat = 0.055
 
     init() {
         node.isHidden = true
@@ -65,8 +67,8 @@ final class NamePlate {
         billboard.freeAxes = .Y
         node.constraints = [billboard]
 
-        let back = SCNPlane(width: 1, height: Self.height)
-        back.cornerRadius = Self.height * 0.35
+        let back = SCNPlane(width: 1, height: Self.textHeight + Self.margin * 2)
+        back.cornerRadius = Self.margin * 1.1
         plate.geometry = back
         node.addChildNode(plate)
 
@@ -95,17 +97,22 @@ final class NamePlate {
     /// Puts the plate where the settings ask for it, in the air above her or down at her collar.
     func place(_ where: Place, on root: SCNNode, at point: SCNVector3, scale: CGFloat, heading: Float) {
         guard `where` != .off, !node.isHidden else { return }
-        let up = `where` == .above ? Self.height * 5.4 : Self.height * 3.0
+        let up = `where` == .above ? 1.52 : 0.95
         let forward = `where` == .above ? 0 : 0.42
         node.position = SCNVector3(point.x + CGFloat(sin(heading)) * forward * scale,
                                    point.y + up * scale,
                                    point.z + CGFloat(cos(heading)) * forward * scale)
-        node.scale = SCNVector3(scale, scale, scale)
+        // Never bigger than the cow herself, whatever the model's own scale is.
+        let size = min(1.5, max(0.4, scale))
+        node.scale = SCNVector3(size, size, size)
     }
 
     private func write(_ text: String, colour: Colour) {
-        let geometry = SCNText(string: text, extrusionDepth: 0.012)
-        geometry.font = NSFont.systemFont(ofSize: 17, weight: .semibold)
+        // Text is measured in font points, and a scene unit is a hundred of them, so the font is
+        // written at one point and the whole name scaled down to the size of the plate: a text node
+        // is as tall as its font size in scene units, which at seventeen is a sign, not a name.
+        let geometry = SCNText(string: text, extrusionDepth: 0.12)
+        geometry.font = NSFont.systemFont(ofSize: 1, weight: .semibold)
         geometry.flatness = 0.2
         geometry.firstMaterial?.lightingModel = .constant
         geometry.firstMaterial?.diffuse.contents = colour.ink
@@ -114,17 +121,19 @@ final class NamePlate {
         lettering.geometry = geometry
 
         // A plate drawn to fit the name, which is why it is measured from the text itself.
-        let (min, max) = lettering.boundingBox
-        let width = CGFloat(max.x - min.x)
-        let height = CGFloat(max.y - min.y)
-        lettering.pivot = SCNMatrix4MakeTranslation(min.x + (max.x - min.x) / 2,
-                                                   min.y + (max.y - min.y) / 2 - 0.02,
-                                                   min.z)
-        lettering.position = SCNVector3(0, 0, 0.02)
+        let (low, high) = lettering.boundingBox
+        let width = CGFloat(high.x - low.x)
+        let height = CGFloat(high.y - low.y)
+        let fit = Self.textHeight / Swift.max(height, 0.001)
+        lettering.scale = SCNVector3(fit, fit, fit)
+        lettering.pivot = SCNMatrix4MakeTranslation(low.x + (high.x - low.x) / 2,
+                                                   low.y + (high.y - low.y) / 2,
+                                                   low.z)
+        lettering.position = SCNVector3(0, 0, 0.012)
 
         if let plane = plate.geometry as? SCNPlane {
-            plane.width = width + Self.height * 0.9
-            plane.height = height + Self.height * 0.5
+            plane.width = width * fit + Self.margin * 2.4
+            plane.height = Self.textHeight + Self.margin * 2
         }
         let material = SCNMaterial()
         material.lightingModel = .constant
