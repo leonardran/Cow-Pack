@@ -206,6 +206,15 @@ final class CowWanderer {
     var isPlaying: Bool { playPoint != nil }
     /// How much of a nose she has on the ball, for the pose.
     private var playAmount: Float = 0
+    /// She has nosed the ball: a little hop, and a toss of her head, the way a cow plays.
+    func kick() {
+        guard !isSleepingWithMac, !isDragging, !isFlying, !isEating else { return }
+        hopSpeed = max(hopSpeed, 0.45)
+        headTilt = -0.22
+        headTurn = 0.18 * (Bool.random() ? 1 : -1)
+        sniffCooldown = Float.random(in: 3...6)
+    }
+
     /// Where the bucket is, while she is walking over to drink from it.
     var drinkPoint: (x: Float, z: Float)?
     /// How much of the water she has drunk, from 0 to 1, and whether she is at it now.

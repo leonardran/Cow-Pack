@@ -8,6 +8,17 @@ The build number in the menu bar — *Cow Pack 1.0 (build 46)* — tells you whi
 
 ## Not yet in a release
 
+- **A white ring round her ball.** The ball had a pale band round its middle, which looked like
+  a hoop rather than a ball. It has only its own red skin now, and still turns as it rolls.
+- **Water that floated above the pail.** The water was lifted to 0.82 of the pail's depth with a disc
+  as deep again, so its top hung a handsbreadth over the rim. Its middle sits at half its depth now,
+  so the water is seen inside the pail.
+- **Water that stayed still as the pail was carried.** The pail could not be picked up at all, and its
+  water never moved. It can be dragged about with the mouse now, and the water leans away from the
+  way it is hurried and settles back when it is put down, slopping as she drinks from it.
+- **A ball she stopped playing with.** Three nudges and she took it back, whether she was done or not.
+  She plays for five to nine nudges now, hopping after it each time.
+
 - **A name plate the size of a sign.** The plate was drawn in scene units from a 17 point font, and
   a scene unit is a hundred points, so the name came out seventeen units tall: a giant pale sign
   lying across the desktop, with a plate behind it three hundred points wide. The name is written at

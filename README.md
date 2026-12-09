@@ -33,6 +33,9 @@ macOS 14 or later, on Apple Silicon and Intel Macs. The link always gives the ne
   loud bass-boosted one if you ask for it.
 - **Eats hay**: drop a bale from the menu, or with `/hay`, and she goes over to it, waits for it
   to settle, and eats it a mouthful at a time.
+- **Plays**: drop a ball and she nips at it, a nudge at a time, hops after it and brings it
+  back; a bucket of water can be picked up and carried about, the water leaning and slopping
+  as it goes; a handful of grain is eaten twice as fast as hay.
 - **Brings her calf**: if you ask for one, a smaller cow trots after her about the desktop,
   keeps a step behind her and moos higher, and lies down when her mother does.
 - **Talks**: double-click her, or choose *Talk to Her…* (⌘T), and say something.
@@ -48,6 +51,9 @@ you were doing before. Type a slash to see everything she can be told to do:
 | `/dance` | she dances |
 | `/sit`, `/sleep`, `/stand` | she sits, lies down, or gets up again |
 | `/hay` | a bale is dropped for her |
+| `/grain` | a handful of grain, which she likes better than hay |
+| `/ball` | a ball she noses back to where it fell |
+| `/water` | a bucket she drinks from, a gulp at a time |
 | `/come` | she trots over to the mouse |
 | `/quiet`, `/loud` | her mooing off, or on again |
 | `/hide`, `/show` | take her off the desktop, or bring her back |

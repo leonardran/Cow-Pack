@@ -59,10 +59,10 @@ pull request.
 
 ## Her things
 
-- [x] **A ball to throw** — drop a ball on the desktop and she brings it back to where it fell from.
-  (built, not yet a release)
-- [x] **A bucket of water** — put it down and she drinks from it, a gulp at a time.
-  (built, not yet a release)
+- [x] **A ball to throw** — drop a ball on the desktop and she brings it back to where it fell from,
+  and it can be picked up and put down with the mouse. (built, not yet a release)
+- [x] **A bucket of water** — put it down and she drinks from it, a gulp at a time, and it can be
+  carried about with the mouse, the water slopping as it goes. (built, not yet a release)
 - [x] **A treat of grain** — a handful she likes better than hay, and comes over for twice as fast.
   (built, not yet a release)
 - [x] **Calling her by name** — typing her name in her window brings her over, without `/come`.

@@ -14,8 +14,9 @@ final class Ball {
     let node = SCNNode()
     private(set) var isOut = false
     private(set) var isHeld = false
-    /// How many times she has nosed it along.
+    /// How many times she has nosed it along, and how many she will before taking it back.
     private(set) var pushes = 0
+    private(set) var plays = 6
     /// Where it fell, which is where she brings it back to.
     private(set) var home: (x: Float, z: Float) = (0, 0)
     /// Where it is now, for her to walk after.
@@ -59,6 +60,7 @@ final class Ball {
         node.opacity = 1
         node.scale = SCNVector3(1, 1, 1)
         pushes = 0
+        plays = Int.random(in: 5...9)
         rollSpeed = 0
         didRollHome = false
         restRemaining = 0
@@ -165,7 +167,7 @@ final class Ball {
         guard isOut, !isHeld, !airborne else { return false }
         let dx = home.x - spot.x
         let dz = home.z - spot.z
-        return (dx * dx + dz * dz).squareRoot() < 0.30 && pushes >= 3
+        return (dx * dx + dz * dz).squareRoot() < 0.30 && pushes >= plays
     }
 
     /// Picks the ball up off the desktop, so it can be carried somewhere else.
@@ -194,6 +196,7 @@ final class Ball {
         home = point
         spot = point
         pushes = 0
+        plays = Int.random(in: 5...9)
         rollSpeed = 0
         didRollHome = false
         restRemaining = 0
@@ -225,18 +228,7 @@ final class Ball {
         material.metalness.contents = 0.0
         sphere.firstMaterial = material
 
-        // The bright band round the middle, which shows how it turns as it rolls.
-        let band = SCNTorus(ringRadius: Self.radius * 0.99, pipeRadius: Self.radius * 0.13)
-        let bandMaterial = SCNMaterial()
-        bandMaterial.lightingModel = .physicallyBased
-        bandMaterial.diffuse.contents = NSColor(srgbRed: 0.98, green: 0.95, blue: 0.88, alpha: 1)
-        bandMaterial.roughness.contents = 0.6
-        band.firstMaterial = bandMaterial
-        let bandNode = SCNNode(geometry: band)
-        bandNode.eulerAngles = SCNVector3(CGFloat.pi / 2, 0, 0)
-
         skin.addChildNode(SCNNode(geometry: sphere))
-        skin.addChildNode(bandNode)
         node.addChildNode(skin)
     }
 }
@@ -252,7 +244,19 @@ final class Bucket {
     /// Where it was put down.
     private(set) var spot: (x: Float, z: Float) = (0, 0)
 
+    /// True while it is being carried about with the mouse.
+    private(set) var isHeld = false
+
     private let waterNode = SCNNode()
+    /// What the water leans in, turning about its own middle rather than about the bottom of the
+    /// pail, so it tips in the pail as if it were a pan of water and not a swinging door.
+    private let leanNode = SCNNode()
+    /// How the water leans, as the pail is hurried one way or the other, and how it settles back.
+    private var leanX: Float = 0
+    private var leanZ: Float = 0
+    /// How fast the pail is being carried across the desktop.
+    private var speedX: Float = 0
+    private var speedZ: Float = 0
     private var height: Float = 0
     private var fallSpeed: Float = 0
     private var falling = false
@@ -287,6 +291,16 @@ final class Bucket {
     func update(delta: Float) {
         guard isOut else { return }
 
+        // The water leans away from the way the pail is being carried, and settles again when it
+        // is put down, so it keeps its own pace with the movement instead of floating still.
+        let leanToX = min(0.22, max(-0.22, -speedZ * 0.10))
+        let leanToZ = min(0.22, max(-0.22, speedX * 0.10))
+        leanX += (leanToX - leanX) * min(1, delta * 9)
+        leanZ += (leanToZ - leanZ) * min(1, delta * 9)
+        speedX *= max(0, 1 - delta * 5)
+        speedZ *= max(0, 1 - delta * 5)
+        leanNode.eulerAngles = SCNVector3(leanX, 0, leanZ)
+
         if falling {
             fallSpeed += 9.8 * delta
             height = max(0, height - fallSpeed * delta)
@@ -311,26 +325,67 @@ final class Bucket {
         }
     }
 
-    /// Takes a gulp out of it, so the water in it goes down.
+    /// Picks the pail up off the desktop, so it can be carried somewhere else.
+    func pickUp() {
+        guard isOut, !falling else { return }
+        isHeld = true
+        node.removeAllActions()
+        node.scale = SCNVector3(1, 1, 1)
+        restRemaining = 0
+    }
+
+    /// Moves the pail while it is being carried, held a little off the desktop, so the water
+    /// leans with the way it is going.
+    func carry(to point: (x: Float, z: Float)) {
+        guard isHeld else { return }
+        speedX = (point.x - spot.x) * 30
+        speedZ = (point.z - spot.z) * 30
+        spot = point
+        node.position = SCNVector3(CGFloat(point.x), 0.34, CGFloat(point.z))
+    }
+
+    /// Lets go of it, so it falls onto the desktop where it was put down, and the water in it
+    /// slops over one way and back again.
+    func letGo(at point: (x: Float, z: Float)) {
+        guard isHeld else { return }
+        isHeld = false
+        spot = point
+        node.position = SCNVector3(CGFloat(point.x), 0.34, CGFloat(point.z))
+        height = 0.34
+        fallSpeed = 0
+        falling = true
+        restRemaining = 0
+        // The slop of the water as the pail lands.
+        speedX = speedX * 2.4
+        speedZ = speedZ * 2.4
+    }
+
+    /// Takes a gulp out of it, so the water in it goes down, and ripples as it does.
     func drink(_ amount: Float) {
         guard isOut else { return }
         water = max(0, water - amount)
         setWater(water)
         restRemaining = 0
+        // Her nose in the water sends a ripple across it.
+        speedX += Float.random(in: -1.4...1.4)
+        speedZ += Float.random(in: -1.4...1.4)
     }
 
     func hide() {
         isOut = false
+        isHeld = false
         falling = false
         node.removeAllActions()
         node.isHidden = true
     }
 
     private func setWater(_ level: Float) {
+        // The disc is as deep as the water, and its middle sits at half of that from the bottom
+        // of the pail, so it is seen inside the pail rather than floating above the rim.
         let surface = max(0.0001, CGFloat(level))
         waterNode.scale = SCNVector3(1, surface, 1)
-        waterNode.position.y = Self.depth * 0.82 * surface
-        waterNode.isHidden = level <= 0.01
+        leanNode.position.y = Self.depth * 0.4 * surface
+        leanNode.isHidden = level <= 0.01
     }
 
     private func build() {
@@ -360,7 +415,7 @@ final class Bucket {
         handleNode.position = SCNVector3(0, Self.depth * 0.9, 0)
 
         // The water: a disc that rises and falls with how much is left in it.
-        let surface = SCNCylinder(radius: Self.radius * 0.88, height: Self.depth * 0.8)
+        let surface = SCNCylinder(radius: Self.radius * 0.92, height: Self.depth * 0.8)
         let water = SCNMaterial()
         water.lightingModel = .physicallyBased
         water.diffuse.contents = NSColor(srgbRed: 0.30, green: 0.52, blue: 0.72, alpha: 0.85)
@@ -370,9 +425,11 @@ final class Bucket {
         surface.firstMaterial = water
         waterNode.geometry = surface
 
+        // The water is tipped about its own middle, so it leans inside the pail.
+        leanNode.addChildNode(waterNode)
         node.addChildNode(pailNode)
         node.addChildNode(rimNode)
         node.addChildNode(handleNode)
-        node.addChildNode(waterNode)
+        node.addChildNode(leanNode)
     }
 }

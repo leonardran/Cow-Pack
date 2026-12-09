@@ -58,6 +58,7 @@ final class PetSceneView: SCNView {
     private var targetBale: HayBale?
     private var draggedBale: HayBale?
     private var draggedBall: Ball?
+    private var draggedBucket: Bucket?
     /// Called when she is double-clicked, which is how you talk to her.
     var onTalk: (() -> Void)?
     /// Called a moment after she wakes, so she can wish you good morning.
@@ -215,7 +216,7 @@ final class PetSceneView: SCNView {
     /// is where most of the battery goes on a full-screen, always-on-top window.
     private func updateFrameRate() {
         let moving = wanderer.isMoving || (calf?.wanderer.isMoving ?? false) || isDraggingCow
-            || draggedBall != nil || petScene.ball.isInTheAir
+            || draggedBall != nil || draggedBucket != nil || petScene.ball.isInTheAir
         let rate = moving ? 30 : 20
         if preferredFramesPerSecond != rate {
             preferredFramesPerSecond = rate
@@ -326,11 +327,12 @@ final class PetSceneView: SCNView {
             let spot = ball.spot
             let distance = Self.distance(from: SCNVector3(CGFloat(spot.x), 0, CGFloat(spot.z)), to: here)
             wanderer.playPoint = spot
-            if distance < 0.5, ball.pushes < 3, !ball.isRolling, !ball.isInTheAir {
-                // She has reached it: it rolls off away from her nose.
+            if distance < 0.5, ball.pushes < ball.plays, !ball.isRolling, !ball.isInTheAir {
+                // She has reached it: it rolls off away from her nose, and she hops after it.
                 let away = atan2(Float(here.x) - spot.x, Float(here.z) - spot.z)
                 ball.push(towards: away + Float.random(in: -0.6...0.6))
-            } else if ball.pushes >= 3 {
+                wanderer.kick()
+            } else if ball.pushes >= ball.plays {
                 if ball.isHome {
                     // Back where it fell: she has brought it home, and leaves it lying there.
                     ball.settle()
@@ -689,7 +691,7 @@ final class PetSceneView: SCNView {
 
         // The window keeps taking the mouse while something is being carried with it, so a drag
         // that strays off the ball or the bale is still felt.
-        if isDraggingCow || draggedBale != nil || draggedBall != nil {
+        if isDraggingCow || draggedBale != nil || draggedBall != nil || draggedBucket != nil {
             if window.ignoresMouseEvents { window.ignoresMouseEvents = false }
             return
         }
@@ -707,6 +709,7 @@ final class PetSceneView: SCNView {
         let interactive = overCow || hits.contains { hit in
             petScene.hay.bale(with: hit.node) != nil
                 || (ball.isOut && owns(hit.node, ball.node))
+                || (petScene.bucket.isOut && owns(hit.node, petScene.bucket.node))
         }
         if window.ignoresMouseEvents == interactive {
             window.ignoresMouseEvents = !interactive
@@ -747,6 +750,14 @@ final class PetSceneView: SCNView {
             if let bale = petScene.hay.bale(with: hit.node) { return bale }
         }
         return nil
+    }
+
+    /// The bucket, when it is what the pointer is on, so it can be picked up and put down.
+    private func bucket(at point: CGPoint) -> Bucket? {
+        let bucket = petScene.bucket
+        guard bucket.isOut, bounds.contains(point) else { return nil }
+        let hits = hitTest(point, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue])
+        return hits.contains { owns($0.node, bucket.node) } ? bucket : nil
     }
 
     /// The ball, when it is what the pointer is on, so it can be picked up and put down.
@@ -906,6 +917,15 @@ final class PetSceneView: SCNView {
             return
         }
 
+        // The bucket of water can be picked up too, so it is carried about the desktop.
+        if let bucket = bucket(at: point), let ground = groundPoint(at: point) {
+            draggedBucket = bucket
+            bucket.pickUp()
+            bucket.carry(to: (Float(ground.x), Float(ground.z)))
+            window?.ignoresMouseEvents = false
+            return
+        }
+
         guard isOverCow(point), let ground = groundPoint(at: point) else {
             super.mouseDown(with: event)
             return
@@ -925,6 +945,10 @@ final class PetSceneView: SCNView {
         }
         if let draggedBall {
             draggedBall.carry(to: (Float(ground.x), Float(ground.z)))
+            return
+        }
+        if let draggedBucket {
+            draggedBucket.carry(to: (Float(ground.x), Float(ground.z)))
             return
         }
 
@@ -954,6 +978,17 @@ final class PetSceneView: SCNView {
             let area = wanderer.area
             draggedBall.letGo(at: (min(max(Float(ground.x), area.minX), area.maxX),
                                     min(max(Float(ground.z), area.minZ), area.maxZ)))
+            return
+        }
+
+        if let draggedBucket {
+            self.draggedBucket = nil
+            let point = convert(event.locationInWindow, from: nil)
+            let ground = groundPoint(at: point)
+                ?? SCNVector3(draggedBucket.node.position.x, 0, draggedBucket.node.position.z)
+            let area = wanderer.area
+            draggedBucket.letGo(at: (min(max(Float(ground.x), area.minX), area.maxX),
+                                       min(max(Float(ground.z), area.minZ), area.maxZ)))
             return
         }
 
