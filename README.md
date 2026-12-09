@@ -66,10 +66,12 @@ you were doing before. Type a slash to see everything she can be told to do:
 
 ## Settings
 
-Her name (on a small tag above her), her size, which model she wears — a cartoon cow or a
-realistic one — the language she answers in, and whether she has a shadow, may talk, or has her
-calf trotting after her. The language is not only for what she says: the settings page, the chat
-window and her menu bar menu are written in it too. The model section turns the model on the spot and scales it beyond its
+Her name (on a small tag above her, or at her collar, in a colour of its own), her size, which
+model she wears — a cartoon cow or a realistic one — the language she answers in, and whether she
+has a shadow, may talk, says her lines out loud, has her calf trotting after her, keeps off one
+corner of the screen, starts where you left her, or walks after the mouse. The language is not
+only for what she says: the settings page, the chat window, her menu bar menu and every answer she
+gives are written in it too. The model section turns the model on the spot and scales it beyond its
 exported size; the sound section has her moo — a real one or a funny one — the extra voices and
 the loud one. *Settings…* (⌘,) is in her menu bar menu.
 

@@ -233,14 +233,16 @@ final class TalkModel: ObservableObject {
 
         // A reminder sentence is set on the spot, and a command is done rather than answered.
         if let reminder = CowHelper.parseReminder(message), CowCommand.parse(message) == nil {
-            let said = onReminder?(reminder.minutes, reminder.text) ?? "I can't set that just now."
+            let said = onReminder?(reminder.minutes, reminder.text)
+                ?? CowChatter.line(for: .reminderRefused, dutch: dutchSpoken())
             lines.append(CowTalk.Line(fromHer: true, text: said))
             onSay?(said)
             return
         }
 
         if let command = CowCommand.parse(message) {
-            let said = onCommand?(command) ?? "I don't know that one. Try /help."
+            let said = onCommand?(command)
+                ?? CowChatter.line(for: .commandRefused, dutch: dutchSpoken())
             lines.append(CowTalk.Line(fromHer: true, text: said))
             onCommandSaid?(said)
             return

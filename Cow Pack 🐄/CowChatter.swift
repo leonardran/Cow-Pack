@@ -7,8 +7,9 @@ import Foundation
 
 /// Her own words, for when she has no model to think with. A small set of answers for the things
 /// people say to a desktop cow — greetings, questions about her, about hay, about your screen,
-/// jokes, comforts, small facts — in English or in Dutch, with enough variety that she does not say
-/// the same thing twice in a row and never has to say nothing at all.
+/// jokes, comforts, small facts — and the line she gives once a command has been done, in English
+/// or in Dutch, with enough variety that she does not say the same thing twice in a row and never
+/// has to say nothing at all.
 enum CowChatter {
 
     /// What she says back, without asking anyone's brain.
@@ -142,6 +143,75 @@ enum CowChatter {
                 : ["I'm feeling fine.", "Just having a wander."],
                 from: "plain-\(dutch)")
         }
+    }
+
+    // MARK: - What she says once she has done it
+
+    /// One of the things she is asked to do, and the line she answers with: what she has just
+    /// done, or what she could not do. The commands whose answer is worked out on the spot —
+    /// the time, a sum, a note, a reminder — say it themselves and are not here.
+    enum Reply: CaseIterable {
+        case moo, mooKeptDown, dance, sleep, sit, stand, hay, grain, ball, water
+        case come, hide, show, quiet, loud, settings, quit
+        case reminderRefused, commandRefused
+    }
+
+    /// Her line about one of them, in the language asked for, so a command answered in Dutch is
+    /// answered in Dutch all the way.
+    static func line(for reply: Reply, dutch: Bool) -> String {
+        switch reply {
+        case .moo:
+            return dutch ? "Moe-oe-oe!" : "Muuuh!"
+        case .mooKeptDown:
+            return dutch
+                ? "Ik houd mijn stem even stil. Zeg /loud om weer te loeien."
+                : "I'm keeping my voice down. Say /loud to moo again."
+        case .dance:
+            return dutch ? "Kijk eens. Een koeiendans." : "Watch this. Dancing, cow style."
+        case .sleep:
+            return dutch ? "Ik ga even liggen." : "I'm going to lie down for a bit."
+        case .sit:
+            return dutch
+                ? "Ik ga zitten. Mijn poten hadden dat nodig."
+                : "Sitting down. My legs needed that."
+        case .stand:
+            return dutch ? "Weer op mijn vier poten." : "Up on my four feet again."
+        case .hay:
+            return dutch ? "Hooi! Nou, vooruit dan maar." : "Hay! Don't mind if I do."
+        case .grain:
+            return dutch ? "Graan! Mijn lievelingskost." : "Grain! My favourite."
+        case .ball:
+            return dutch
+                ? "Een bal. Eens zien waar hij naartoe gaat."
+                : "A ball. Let's see where it goes."
+        case .water:
+            return dutch ? "Water. Nou, vooruit dan maar." : "Water. Don't mind if I do."
+        case .come:
+            return dutch ? "Ik kom eraan." : "Coming over."
+        case .hide:
+            return dutch ? "Ik ga even uit de weg." : "I'll be out of the way for a bit."
+        case .show:
+            return dutch ? "Daar ben ik weer." : "Here I am again."
+        case .quiet:
+            return dutch ? "Ik houd het stil." : "I'll keep it down."
+        case .loud:
+            return dutch ? "Ik mag weer loeien." : "Mooing allowed again."
+        case .settings:
+            return dutch ? "Ik open mijn instellingen." : "Opening my settings."
+        case .quit:
+            return dutch
+                ? "Doei dan. Start me op als je me terug wilt."
+                : "Bye then. Start me up when you want me back."
+        case .reminderRefused:
+            return dutch ? "Dat kan ik nu even niet instellen." : "I can't set that just now."
+        case .commandRefused:
+            return dutch ? "Die ken ik niet. Probeer /help." : "I don't know that one. Try /help."
+        }
+    }
+
+    /// Her line about a command she has never heard of, which says which one it was.
+    static func unknown(_ typed: String, dutch: Bool) -> String {
+        dutch ? "Die /\(typed) ken ik niet. Probeer /help." : "I don't know /\(typed). Try /help."
     }
 
     /// A question of her own, for the quiet moments when she has nothing else to do.

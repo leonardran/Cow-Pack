@@ -172,13 +172,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Keeps the menu bar's own words in her language, so switching it changes the menu at once.
     private func refreshMenuWords() {
         guard let menu = statusItem?.menu else { return }
-        let titles: [(CowStrings.Key, Selector?)] = [
+        let titles: [(CowStrings.Key, Selector)] = [
             (.menuTalk, #selector(openTalk)),
             (.menuHay, #selector(dropHay)),
             (.menuGrain, #selector(dropGrain)),
             (.menuBall, #selector(dropBall)),
             (.menuWater, #selector(dropBucket)),
-            (.menuHide, hideItem?.action),
             (.menuSettings, #selector(openSettings)),
             (.menuUpdate, #selector(updateCow)),
             (.menuQuit, #selector(quit))
@@ -190,8 +189,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let wanted = word(match.0)
             if item.title != wanted { item.title = wanted }
         }
+        updateHideTitle()
         if let window = settingsWindow { window.title = word(.settingsWindowTitle) }
         if let window = talkWindow { window.title = word(.chatWindowTitle) }
+    }
+
+    /// Her menu says what a press on it will do: hide her while she is on the desktop, and bring
+    /// her back while she is not, in the language chosen for her.
+    private func updateHideTitle() {
+        guard let hideItem else { return }
+        let shown = petView?.isCowVisible ?? true
+        let wanted = word(shown ? .menuHide : .menuShow)
+        if hideItem.title != wanted { hideItem.title = wanted }
     }
 
     private static var versionText: String {
@@ -242,97 +251,98 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: - Commands
 
-    /// Does what she was told to, and says a word about it.
+    /// Does what she was told to, and says a word about it, in the language chosen for her:
+    /// every line of the answer is one of her own, so nothing comes back in English when she
+    /// has been set to Dutch.
     private func run(_ command: CowCommand) -> String {
         // Whoever is typing a command is plainly there, so she is not asleep with the Mac.
         petView?.wakeIfAsleep()
+        let dutch = settings.speaksDutch
+
         switch command {
         case .moo:
             guard petView?.mooNow() == true else {
-                return settings.speaksDutch
-                    ? "Ik houd mijn stem even stil. Zeg /loud om weer te loeien."
-                    : "I'm keeping my voice down. Say /loud to moo again."
+                return CowChatter.line(for: .mooKeptDown, dutch: dutch)
             }
-            return "Muuuh!"
+            return CowChatter.line(for: .moo, dutch: dutch)
         case .dance:
             petView?.dance()
-            return "Watch this. Dancing, cow style."
+            return CowChatter.line(for: .dance, dutch: dutch)
         case .sleep:
             petView?.rest(.sleep)
-            return "I'm going to lie down for a bit."
+            return CowChatter.line(for: .sleep, dutch: dutch)
         case .sit:
             petView?.rest(.sit)
-            return "Sitting down. My legs needed that."
+            return CowChatter.line(for: .sit, dutch: dutch)
         case .stand:
             petView?.standUp()
-            return "Up on my four feet again."
+            return CowChatter.line(for: .stand, dutch: dutch)
         case .hay:
             petView?.dropHay()
-            return "Hay! Don't mind if I do."
+            return CowChatter.line(for: .hay, dutch: dutch)
         case .grain:
             petView?.dropGrain()
-            return "Grain! My favourite."
+            return CowChatter.line(for: .grain, dutch: dutch)
         case .ball:
             petView?.dropBall()
-            return "A ball. Let's see where it goes."
+            return CowChatter.line(for: .ball, dutch: dutch)
         case .water:
             petView?.dropBucket()
-            return "Water. Don't mind if I do."
+            return CowChatter.line(for: .water, dutch: dutch)
         case .come:
             petView?.comeToPointer()
-            return "Coming over."
+            return CowChatter.line(for: .come, dutch: dutch)
         case .hide:
             petView?.setCowVisible(false)
-            hideItem?.title = word(.menuShow)
-            return "I'll be out of the way for a bit."
+            updateHideTitle()
+            return CowChatter.line(for: .hide, dutch: dutch)
         case .show:
             petView?.setCowVisible(true)
-            hideItem?.title = word(.menuHide)
-            return "Here I am again."
+            updateHideTitle()
+            return CowChatter.line(for: .show, dutch: dutch)
         case .quiet:
             settings.mooEnabled = false
-            return "I'll keep it down."
+            return CowChatter.line(for: .quiet, dutch: dutch)
         case .loud:
             settings.mooEnabled = true
-            return "Mooing allowed again."
+            return CowChatter.line(for: .loud, dutch: dutch)
         case .settings:
             openSettings()
-            return "Opening my settings."
+            return CowChatter.line(for: .settings, dutch: dutch)
         case .help:
-            return CowCommand.helpText(dutch: settings.speaksDutch)
+            return CowCommand.helpText(dutch: dutch)
         case .time:
-            return helper.timeNow(dutch: settings.speaksDutch)
+            return helper.timeNow(dutch: dutch)
         case .date:
-            return helper.dateNow(dutch: settings.speaksDutch)
+            return helper.dateNow(dutch: dutch)
         case .calc(let sum):
             guard let value = CowHelper.calculate(sum) else {
-                return settings.speaksDutch
+                return dutch
                     ? "Geef me een som, zoals /calc 12 * (3 + 4)."
                     : "Give me a sum, like /calc 12 * (3 + 4)."
             }
-            return CowHelper.describe(value, dutch: settings.speaksDutch)
+            return CowHelper.describe(value, dutch: dutch)
         case .note(let text):
-            return helper.addNote(text, dutch: settings.speaksDutch)
+            return helper.addNote(text, dutch: dutch)
         case .notes:
-            return helper.listNotes(dutch: settings.speaksDutch)
+            return helper.listNotes(dutch: dutch)
         case .forget(let number):
-            return helper.removeNote(at: number, dutch: settings.speaksDutch)
+            return helper.removeNote(at: number, dutch: dutch)
         case .remind(let text):
             guard let reminder = CowHelper.parseReminder("remind me in " + text) else {
-                return settings.speaksDutch
+                return dutch
                     ? "Zeg erbij hoe lang, zoals /remind 10 min stretch."
                     : "Tell me how long, like /remind 10 min stretch."
             }
-            return helper.remind(inMinutes: reminder.minutes, text: reminder.text,
-                                 dutch: settings.speaksDutch)
+            return helper.remind(inMinutes: reminder.minutes, text: reminder.text, dutch: dutch)
         case .reminders:
-            return helper.pendingReminders(dutch: settings.speaksDutch)
+            return helper.pendingReminders(dutch: dutch)
         case .quit:
             // A moment to read the answer before she goes.
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { NSApp.terminate(nil) }
-            return "Bye then. I'll be in the Dock."
+            return CowChatter.line(for: .quit, dutch: dutch)
         case .unknown(let name):
-            return "I don't know /\(name). Try /help."
+            return CowChatter.unknown(name, dutch: dutch)
         }
     }
 
@@ -480,9 +490,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Removes the cow from the desktop, and brings it back again on the next click.
     @objc private func toggleCow() {
         guard let petView else { return }
-        let show = !petView.isCowVisible
-        petView.setCowVisible(show)
-        hideItem?.title = show ? word(.menuHide) : word(.menuShow)
+        petView.setCowVisible(!petView.isCowVisible)
+        updateHideTitle()
     }
 
     /// Rebuilds this very copy of the app from its project folder and starts it again, so a new
@@ -492,8 +501,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let project = Bundle.main.object(forInfoDictionaryKey: "CowProjectPath") as? String,
               FileManager.default.fileExists(atPath: project + "/build-app.sh")
         else {
-            showAlert("Cow Pack can't find its project folder",
-                      "The folder holding build-app.sh has moved. Build again from there, or start Cow Pack from a fresh copy.")
+            showAlert(word(.updateFolderTitle), word(.updateFolderDetail))
             return
         }
 
@@ -536,7 +544,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         do {
             try process.run()
         } catch {
-            showAlert("The update couldn't start", error.localizedDescription)
+            showAlert(word(.updateStartFailed), error.localizedDescription)
             return
         }
 

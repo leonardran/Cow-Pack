@@ -145,6 +145,22 @@ for _ in 0..<40 {
 }
 check(repeats < 20, "she repeats the same line straight away too often (\(repeats) of 40)")
 
+// MARK: - Her answers: every command she answers, in the language asked for
+
+for reply in CowChatter.Reply.allCases {
+    let english = CowChatter.line(for: reply, dutch: false)
+    let dutch = CowChatter.line(for: reply, dutch: true)
+    check(!english.trimmingCharacters(in: .whitespaces).isEmpty, "\(reply) has no English answer")
+    check(!dutch.trimmingCharacters(in: .whitespaces).isEmpty, "\(reply) has no Dutch answer")
+    check(english != dutch, "\(reply) answers the same in both languages")
+}
+
+// A command she has never heard of says which one it was, whichever language she answers in.
+for dutch in [false, true] {
+    check(CowChatter.unknown("nonsense", dutch: dutch).contains("/nonsense"),
+          "an unknown command is not named in its answer")
+}
+
 // MARK: - Sums and reminders she works out
 
 check(CowHelper.calculate("12 * (3 + 4)") == 84, "12 * (3 + 4) is not 84")

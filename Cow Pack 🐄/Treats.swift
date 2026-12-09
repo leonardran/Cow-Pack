@@ -380,26 +380,37 @@ final class Bucket {
     }
 
     private func setWater(_ level: Float) {
-        // The disc is as deep as the water, and its middle sits at half of that from the bottom
-        // of the pail, so it is seen inside the pail rather than floating above the rim.
+        // The disc is as deep as the water, and its middle sits so that a full pail comes up to
+        // just under the rim: the water is inside the pail, and still seen over the wall. Its
+        // edge stays under the rim even while it leans over the fastest carried pail.
         let surface = max(0.0001, CGFloat(level))
         waterNode.scale = SCNVector3(1, surface, 1)
-        leanNode.position.y = Self.depth * 0.4 * surface
+        leanNode.position.y = Self.depth * 0.45 * surface
         leanNode.isHidden = level <= 0.01
     }
 
     private func build() {
-        // The pail: a wall with no bottom, so the water inside is seen from above.
-        let pail = SCNCylinder(radius: Self.radius, height: Self.depth)
+        // The pail: a wall with no lid, so the water inside is seen from above.
+        let pail = SCNTube(innerRadius: Self.radius * 0.90, outerRadius: Self.radius,
+                           height: Self.depth)
         pail.radialSegmentCount = 28
         let metal = SCNMaterial()
         metal.lightingModel = .physicallyBased
         metal.diffuse.contents = NSColor(srgbRed: 0.62, green: 0.66, blue: 0.70, alpha: 1)
         metal.roughness.contents = 0.35
         metal.metalness.contents = 0.85
+        // Looking down into it, the inside of the wall is what holds the water, so it is drawn.
+        metal.isDoubleSided = true
         pail.firstMaterial = metal
         let pailNode = SCNNode(geometry: pail)
         pailNode.position.y = Self.depth / 2
+
+        // Its bottom, so an empty pail is a pail and not a pipe.
+        let floor = SCNCylinder(radius: Self.radius * 0.90, height: 0.02)
+        floor.radialSegmentCount = 28
+        floor.firstMaterial = metal
+        let floorNode = SCNNode(geometry: floor)
+        floorNode.position.y = 0.01
 
         // The rim, which catches the light all the way round.
         let rim = SCNTorus(ringRadius: Self.radius, pipeRadius: 0.022)
@@ -414,8 +425,9 @@ final class Bucket {
         handleNode.eulerAngles = SCNVector3(0, 0, CGFloat.pi / 2)
         handleNode.position = SCNVector3(0, Self.depth * 0.9, 0)
 
-        // The water: a disc that rises and falls with how much is left in it.
-        let surface = SCNCylinder(radius: Self.radius * 0.92, height: Self.depth * 0.8)
+        // The water: a disc that rises and falls with how much is left in it, held inside the
+        // wall rather than through it.
+        let surface = SCNCylinder(radius: Self.radius * 0.84, height: Self.depth * 0.8)
         let water = SCNMaterial()
         water.lightingModel = .physicallyBased
         water.diffuse.contents = NSColor(srgbRed: 0.30, green: 0.52, blue: 0.72, alpha: 0.85)
@@ -427,6 +439,7 @@ final class Bucket {
 
         // The water is tipped about its own middle, so it leans inside the pail.
         leanNode.addChildNode(waterNode)
+        node.addChildNode(floorNode)
         node.addChildNode(pailNode)
         node.addChildNode(rimNode)
         node.addChildNode(handleNode)

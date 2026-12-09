@@ -8,6 +8,26 @@ The build number in the menu bar — *Cow Pack 1.0 (build 46)* — tells you whi
 
 ## Not yet in a release
 
+- **Water nobody could see.** The pail was a solid cylinder, so the water it held was hidden behind
+  the pail's own wall: a bucket that looked as though it had nothing in it, and a cow drinking from
+  nothing. The pail is an open wall, with a bottom under it, and the water comes up to just under
+  the rim, so it is seen inside — and it still leans as the pail is rushed about, and goes down as
+  she drinks.
+
+- **Half of her answers in English.** `/dance`, `/sit`, `/sleep`, `/hay`, `/ball`, `/come`, `/hide`
+  and the rest of her commands answered in English whatever language she had been set to, and so did
+  the two lines of her window when a command or a reminder went wrong, and the two alerts of
+  *Update Cow…*. Every one of those is a line of her own now, kept together with the language
+  beside it, and the tests check that no answer comes back the same in both languages. Her `/quit`
+  line also put her in a Dock she has never had: it now says she is to be started up again.
+- **A menu that offered to hide her again.** While she was off the desktop — after `/hide`, or a
+  press on *Hide Cow* — her menu still said *Hide Cow*, so the one way back looked like it would
+  hide her. The item reads what is on the desktop when the menu opens, so it says *Bring Cow Back*
+  while she is away, in the language she answers in.
+- **Treats dropped for nobody.** With her off the desktop, *Drop Grain*, *Drop a Ball* and *Put Down
+  Water* did nothing at all, though *Drop Hay* brought her back for it. Every one of them brings
+  her back now, so nothing is dropped for nobody.
+
 - **A white ring round her ball.** The ball had a pale band round its middle, which looked like
   a hoop rather than a ball. It has only its own red skin now, and still turns as it rolls.
 - **Water that floated above the pail.** The water was lifted to 0.82 of the pail's depth with a disc

@@ -254,16 +254,19 @@ final class PetSceneView: SCNView {
         }
     }
 
-    /// Puts a bale of hay in front of her, falling onto the desktop.
+    /// Puts a bale of hay in front of her, falling onto the desktop, and brings her back for it
+    /// if she was away.
     func dropHay() {
-        guard isCowVisible else {
-            setCowVisible(true)
-            dropHay()
-            return
-        }
+        bringHerBack()
         let here = wanderer.position
         let heading = wanderer.heading
         dropHay(at: (Float(here.x) + sin(heading) * 1.1, Float(here.z) + cos(heading) * 1.1))
+    }
+
+    /// Puts her back on the desktop when something is dropped for her while she is away, so no
+    /// treat is ever dropped for nobody.
+    private func bringHerBack() {
+        if !isCowVisible { setCowVisible(true) }
     }
 
     /// Puts another bale of hay where you asked for one, and lets it fall to the desktop.
@@ -358,31 +361,28 @@ final class PetSceneView: SCNView {
         }
     }
 
-    /// Puts a ball on the desktop for her, a little way from where she is.
-    @discardableResult
-    func dropBall() -> Bool {
-        guard isCowVisible else { return false }
+    /// Puts a ball on the desktop for her, a little way from where she is, and brings her back
+    /// for it if she was away.
+    func dropBall() {
+        bringHerBack()
         petScene.ball.drop(at: spotInFront())
-        return true
     }
 
-    /// Drops a handful of grain for her, which she likes better than hay and comes for twice as fast.
-    @discardableResult
-    func dropGrain() -> Bool {
-        guard isCowVisible else { return false }
+    /// Drops a handful of grain for her, which she likes better than hay and comes for twice as
+    /// fast, and brings her back for it if she was away.
+    func dropGrain() {
+        bringHerBack()
         let bale = petScene.hay.drop(at: spotInFront(), kind: .grain)
         targetBale = bale
         wanderer.seeFood(at: (Float(bale.node.position.x), Float(bale.node.position.z)),
                          alreadyEaten: bale.eaten, hurrying: true)
-        return true
     }
 
-    /// Puts a bucket of water down for her, a little way from where she is.
-    @discardableResult
-    func dropBucket() -> Bool {
-        guard isCowVisible else { return false }
+    /// Puts a bucket of water down for her, a little way from where she is, and brings her back
+    /// for it if she was away.
+    func dropBucket() {
+        bringHerBack()
         petScene.bucket.drop(at: spotInFront())
-        return true
     }
 
     /// A spot on the desktop a little way from her, where something new is put down.

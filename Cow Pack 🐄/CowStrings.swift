@@ -32,6 +32,9 @@ enum CowStrings {
         // The menu bar.
         case menuTalk, menuHay, menuGrain, menuBall, menuWater, menuHide, menuShow, menuSettings, menuUpdate, menuQuit
         case doingPrefix, doingWithName
+
+        // The update, and what it says when it cannot go ahead.
+        case updateFolderTitle, updateFolderDetail, updateStartFailed
     }
 
     /// The text of one key, in the language asked for.
@@ -184,6 +187,11 @@ enum CowStrings {
         case .menuQuit: return "Quit Cow Pack"
         case .doingPrefix: return "She is %@"
         case .doingWithName: return "%@ is %@"
+        case .updateFolderTitle: return "Cow Pack can't find its project folder"
+        case .updateFolderDetail:
+            return "The folder holding build-app.sh has moved. Build again from there, "
+                + "or start Cow Pack from a fresh copy."
+        case .updateStartFailed: return "The update couldn't start"
         }
     }
 
@@ -260,6 +268,11 @@ enum CowStrings {
         case .menuQuit: return "Stop Cow Pack"
         case .doingPrefix: return "Ze is %@"
         case .doingWithName: return "%@ is %@"
+        case .updateFolderTitle: return "Cow Pack vindt zijn projectmap niet"
+        case .updateFolderDetail:
+            return "De map met build-app.sh is verplaatst. Bouw daar opnieuw, "
+                + "of start Cow Pack vanuit een nieuwe kopie."
+        case .updateStartFailed: return "De update kon niet beginnen"
         }
     }
 }
