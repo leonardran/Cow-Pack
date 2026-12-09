@@ -23,7 +23,8 @@ pull request.
   the one you have typed in full lit up. (build 42)
 - [x] **A calf** — a smaller cow who trots after her mother about the desktop, keeps a step
   behind her and moos higher. (built, not yet a release)
-- [x] **A bell on a collar** — a small ring as she walks, a louder one when she trots. (built, not yet a release)
+- [ ] **A bell on a collar** — tried, and taken back off: a ring at every hoof was too much over
+  the desktop, and her own moo is the only sound she makes as she goes.
 - [x] **Her own scale** — one slider from a calf on the desktop to a cow half the screen high,
   with Tiny, Small, Normal, Large and Huge kept as quick stops. (built, not yet a release)
 - [x] **Tests** for her commands and her lines, so a change to either is caught before a release.

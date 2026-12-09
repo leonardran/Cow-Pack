@@ -7,7 +7,8 @@ import AppKit
 import SceneKit
 
 /// A ball dropped on the desktop. She walks after it and noses it along, a push at a time,
-/// until it has been brought back to the spot it fell on, where it rolls to a stop.
+/// until it has been brought back to the spot it fell on, where it rolls to a stop. It can be
+/// picked up with the mouse and put down somewhere else, and it bounces as it lands.
 final class Ball {
 
     let node = SCNNode()
@@ -20,9 +21,13 @@ final class Ball {
     /// Where it is now, for her to walk after.
     private(set) var spot: (x: Float, z: Float) = (0, 0)
 
+    /// How far its centre is above the desktop, and how fast it is going up, while it is in
+    /// the air on its way down, or on its way back up off a bounce.
     private var height: Float = 0
-    private var fallSpeed: Float = 0
-    private var falling = false
+    private var riseSpeed: Float = 0
+    private var airborne = false
+    /// How many bounces it has taken since it was last dropped, which get smaller one by one.
+    private var bounces = 0
     /// Rolling across the desktop after a push, which slows down over the grass.
     private var rollSpeed: Float = 0
     /// Whether the last nudge has already sent it back to where it fell from.
@@ -33,6 +38,13 @@ final class Ball {
     private var skin = SCNNode()
 
     private static let radius: CGFloat = 0.15
+    /// How high its centre sits when it lies on the desktop, its underside on the grass.
+    private static var restHeight: Float { Float(radius) }
+    /// How much of a bounce it keeps as it comes down again.
+    private static let bounce: Float = 0.55
+    /// How small a bounce has to be before it lies still, and how many it may take.
+    private static let smallestBounce: Float = 0.5
+    private static let mostBounces = 6
 
     init() {
         node.name = "petBall"
@@ -45,6 +57,7 @@ final class Ball {
         node.removeAllActions()
         node.isHidden = false
         node.opacity = 1
+        node.scale = SCNVector3(1, 1, 1)
         pushes = 0
         rollSpeed = 0
         didRollHome = false
@@ -55,26 +68,17 @@ final class Ball {
         node.position = SCNVector3(CGFloat(point.x), CGFloat(height), CGFloat(point.z))
 
         self.height = height
-        fallSpeed = 0
-        falling = true
+        riseSpeed = 0
+        bounces = 0
+        airborne = true
         isOut = true
     }
 
     func update(delta: Float) {
         guard isOut, !isHeld else { return }
 
-        if falling {
-            fallSpeed += 9.8 * delta
-            height = max(0, height - fallSpeed * delta)
-            node.position.y = CGFloat(height)
-            if height <= 0 {
-                falling = false
-                // A little bounce, then it lies still.
-                node.runAction(.sequence([
-                    .moveBy(x: 0, y: 0.09, z: 0, duration: 0.09),
-                    .moveBy(x: 0, y: -0.09, z: 0, duration: 0.12)
-                ]))
-            }
+        if airborne {
+            updateFlight(delta: delta)
             return
         }
 
@@ -93,16 +97,40 @@ final class Ball {
         let x = Float(node.position.x) + sin(rollHeading) * rollSpeed * delta
         let z = Float(node.position.z) + cos(rollHeading) * rollSpeed * delta
         spot = (x, z)
-        node.position = SCNVector3(CGFloat(x), -Self.radius, CGFloat(z))
+        node.position = SCNVector3(CGFloat(x), CGFloat(Self.restHeight), CGFloat(z))
         // The skin turns by the distance covered, so the ball rolls rather than sliding.
         skin.eulerAngles = SCNVector3(skin.eulerAngles.x + CGFloat(rollSpeed * delta / Float(Self.radius)),
                                       0,
                                       CGFloat(sin(rollHeading) * rollSpeed * delta / Float(Self.radius)))
     }
 
+    /// In the air: it falls, bounces off the desktop a little lower each time, and lies still.
+    private func updateFlight(delta: Float) {
+        riseSpeed -= 9.8 * delta
+        height += riseSpeed * delta
+        if height <= Self.restHeight, riseSpeed <= 0 {
+            // It comes down on the desktop and is thrown back up, keeping less of the fall
+            // each time, until a bounce is too small to be seen.
+            height = Self.restHeight
+            bounces += 1
+            riseSpeed = -riseSpeed * Self.bounce
+            if riseSpeed < Self.smallestBounce || bounces > Self.mostBounces {
+                riseSpeed = 0
+                airborne = false
+                // A small squash as it comes to a stop.
+                node.runAction(.sequence([
+                    .scale(to: 1.08, duration: 0.05),
+                    .scale(to: 0.97, duration: 0.07),
+                    .scale(to: 1, duration: 0.09)
+                ]))
+            }
+        }
+        node.position.y = CGFloat(height)
+    }
+
     /// She has reached it and nosed it: it rolls off away from her nose.
     func push(towards heading: Float) {
-        guard isOut, !isHeld, !falling else { return }
+        guard isOut, !isHeld, !airborne else { return }
         pushes += 1
         rollHeading = heading
         rollSpeed = 1.4
@@ -130,42 +158,58 @@ final class Ball {
 
     /// True while it is rolling from one of her pushes, so it is not pushed again mid-roll.
     var isRolling: Bool { rollSpeed > 0.05 }
+    /// True while it is in the air, falling or bouncing, so it is not nosed until it lies still.
+    var isInTheAir: Bool { airborne }
     /// Whether the ball is resting at the spot it fell on, brought back by her.
     var isHome: Bool {
-        guard isOut, !isHeld, !falling else { return false }
+        guard isOut, !isHeld, !airborne else { return false }
         let dx = home.x - spot.x
         let dz = home.z - spot.z
         return (dx * dx + dz * dz).squareRoot() < 0.30 && pushes >= 3
     }
 
+    /// Picks the ball up off the desktop, so it can be carried somewhere else.
     func pickUp() {
         guard isOut else { return }
         isHeld = true
-        falling = false
+        airborne = false
+        riseSpeed = 0
         rollSpeed = 0
         node.removeAllActions()
+        node.scale = SCNVector3(1, 1, 1)
     }
 
+    /// Moves the ball while it is being carried, held a little off the desktop.
     func carry(to point: (x: Float, z: Float)) {
         guard isHeld else { return }
         spot = point
         node.position = SCNVector3(CGFloat(point.x), 0.36, CGFloat(point.z))
     }
 
+    /// Lets go of it, so it falls where it was put down, bounces, and lies there: she brings
+    /// it back to this new spot from now on.
     func letGo(at point: (x: Float, z: Float)) {
         guard isHeld else { return }
         isHeld = false
+        home = point
         spot = point
+        pushes = 0
+        rollSpeed = 0
+        didRollHome = false
+        restRemaining = 0
+        node.position = SCNVector3(CGFloat(point.x), 0.36, CGFloat(point.z))
+
         height = 0.36
-        fallSpeed = 0
-        falling = true
-        node.position.y = CGFloat(height)
+        riseSpeed = 0
+        bounces = 0
+        airborne = true
     }
 
     func hide() {
         isOut = false
         isHeld = false
-        falling = false
+        airborne = false
+        riseSpeed = 0
         rollSpeed = 0
         node.removeAllActions()
         node.isHidden = true

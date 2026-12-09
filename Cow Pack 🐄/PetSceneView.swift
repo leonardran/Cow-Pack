@@ -25,10 +25,6 @@ final class PetSceneView: SCNView {
     /// What she says is read out in the Mac's own voice, when her settings ask for it.
     private let voice = CowVoice()
     private var mooCountdown: Float = Float.random(in: 6...16)
-    /// The bell on her collar, which rings once for every hoof that comes down.
-    private let bell = BellEngine()
-    /// How far through a step she was the last time the bell was looked at, to hear the wrap.
-    private var bellGait: Float = 0
     /// Where she was left, under the names it is kept in between launches.
     private static let spotX = "cowSpotX"
     private static let spotZ = "cowSpotZ"
@@ -57,9 +53,11 @@ final class PetSceneView: SCNView {
     /// The monitor that hears clicks on the desktop, and where the last one landed.
     private var callWatcher: Any?
     private var lastDesktopClick: (time: TimeInterval, point: CGPoint)?
-    /// The bale she is going over to eat, and the one being carried with the mouse.
+    /// The bale she is going over to eat, the one being carried with the mouse, and the ball
+    /// being carried with it.
     private var targetBale: HayBale?
     private var draggedBale: HayBale?
+    private var draggedBall: Ball?
     /// Called when she is double-clicked, which is how you talk to her.
     var onTalk: (() -> Void)?
     /// Called a moment after she wakes, so she can wish you good morning.
@@ -194,7 +192,6 @@ final class PetSceneView: SCNView {
         wanderer.update(delta: delta)
         calf?.update(delta: delta, mother: wanderer)
         updateMoo(delta: delta)
-        updateBell()
         updateMood()
         updateShadow()
         updateNamePlate()
@@ -218,6 +215,7 @@ final class PetSceneView: SCNView {
     /// is where most of the battery goes on a full-screen, always-on-top window.
     private func updateFrameRate() {
         let moving = wanderer.isMoving || (calf?.wanderer.isMoving ?? false) || isDraggingCow
+            || draggedBall != nil || petScene.ball.isInTheAir
         let rate = moving ? 30 : 20
         if preferredFramesPerSecond != rate {
             preferredFramesPerSecond = rate
@@ -328,7 +326,7 @@ final class PetSceneView: SCNView {
             let spot = ball.spot
             let distance = Self.distance(from: SCNVector3(CGFloat(spot.x), 0, CGFloat(spot.z)), to: here)
             wanderer.playPoint = spot
-            if distance < 0.5, ball.pushes < 3, !ball.isRolling {
+            if distance < 0.5, ball.pushes < 3, !ball.isRolling, !ball.isInTheAir {
                 // She has reached it: it rolls off away from her nose.
                 let away = atan2(Float(here.x) - spot.x, Float(here.z) - spot.z)
                 ball.push(towards: away + Float.random(in: -0.6...0.6))
@@ -642,19 +640,6 @@ final class PetSceneView: SCNView {
                                 name: settings?.name ?? ""))
     }
 
-    /// The bell on her collar: one ring for every hoof that comes down, quiet at a walk and
-    /// brighter at a trot, and silent when her moo is turned off.
-    private func updateBell() {
-        bell.isMuted = !(settings?.mooEnabled ?? true)
-        let phase = wanderer.stridePhase
-        let trotting = wanderer.isTrotting && wanderer.isMoving
-        // A hoof only comes down while she is actually stepping, so a still cow is a silent one.
-        if wanderer.isMoving {
-            bell.footfall(phase: phase, previous: bellGait, trotting: trotting)
-        }
-        bellGait = phase
-    }
-
     /// A moo now and then, which is what a cow does: more often when she is walking about, less
     /// often while she stands or rests, and never while she is asleep with the Mac.
     private func updateMoo(delta: Float) {
@@ -702,7 +687,9 @@ final class PetSceneView: SCNView {
     private func updateClickThrough() {
         guard let window else { return }
 
-        if isDraggingCow {
+        // The window keeps taking the mouse while something is being carried with it, so a drag
+        // that strays off the ball or the bale is still felt.
+        if isDraggingCow || draggedBale != nil || draggedBall != nil {
             if window.ignoresMouseEvents { window.ignoresMouseEvents = false }
             return
         }
@@ -713,8 +700,14 @@ final class PetSceneView: SCNView {
         guard hoverTick % 2 == 0 else { return }
 
         let inView = convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
-        let overCow = isOverCow(inView)
-        let interactive = overCow || bale(at: inView) != nil
+        // One hit test answers for all of them, since it is the expensive part.
+        let hits = hitTest(inView, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue])
+        let overCow = hits.contains { owns($0.node, petScene.cow.root) }
+        let ball = petScene.ball
+        let interactive = overCow || hits.contains { hit in
+            petScene.hay.bale(with: hit.node) != nil
+                || (ball.isOut && owns(hit.node, ball.node))
+        }
         if window.ignoresMouseEvents == interactive {
             window.ignoresMouseEvents = !interactive
         }
@@ -730,18 +723,20 @@ final class PetSceneView: SCNView {
         lastStrokePoint = overCow ? inView : nil
     }
 
+    /// Whether a node is one of the things above, or one of its own parts.
+    private func owns(_ node: SCNNode, _ root: SCNNode) -> Bool {
+        var candidate: SCNNode? = node
+        while let current = candidate {
+            if current === root { return true }
+            candidate = current.parent
+        }
+        return false
+    }
+
     private func isOverCow(_ point: CGPoint) -> Bool {
         guard bounds.contains(point) else { return false }
         let hits = hitTest(point, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue])
-        let cowRoot = petScene.cow.root
-        return hits.contains(where: { hit in
-            var node: SCNNode? = hit.node
-            while let candidate = node {
-                if candidate === cowRoot { return true }
-                node = candidate.parent
-            }
-            return false
-        })
+        return hits.contains { owns($0.node, petScene.cow.root) }
     }
 
     /// Which bale of hay is under the pointer, so it can be picked up and moved.
@@ -752,6 +747,14 @@ final class PetSceneView: SCNView {
             if let bale = petScene.hay.bale(with: hit.node) { return bale }
         }
         return nil
+    }
+
+    /// The ball, when it is what the pointer is on, so it can be picked up and put down.
+    private func ball(at point: CGPoint) -> Ball? {
+        let ball = petScene.ball
+        guard ball.isOut, bounds.contains(point) else { return nil }
+        let hits = hitTest(point, options: [.searchMode: SCNHitTestSearchMode.closest.rawValue])
+        return hits.contains { owns($0.node, ball.node) } ? ball : nil
     }
 
     /// Where the pointer meets the desktop, worked out from the camera when the hit test finds
@@ -894,6 +897,15 @@ final class PetSceneView: SCNView {
             return
         }
 
+        // The ball can be picked up too, and put down where it is dropped, where it bounces.
+        if let ball = ball(at: point), let ground = groundPoint(at: point) {
+            draggedBall = ball
+            ball.pickUp()
+            ball.carry(to: (Float(ground.x), Float(ground.z)))
+            window?.ignoresMouseEvents = false
+            return
+        }
+
         guard isOverCow(point), let ground = groundPoint(at: point) else {
             super.mouseDown(with: event)
             return
@@ -911,6 +923,10 @@ final class PetSceneView: SCNView {
             draggedBale.carry(to: (Float(ground.x), Float(ground.z)))
             return
         }
+        if let draggedBall {
+            draggedBall.carry(to: (Float(ground.x), Float(ground.z)))
+            return
+        }
 
         guard isDraggingCow else { return }
         wanderer.startFlying()
@@ -926,6 +942,18 @@ final class PetSceneView: SCNView {
             let area = wanderer.area
             draggedBale.letGo(at: (min(max(Float(ground.x), area.minX), area.maxX),
                                       min(max(Float(ground.z), area.minZ), area.maxZ)))
+            return
+        }
+
+        if let draggedBall {
+            self.draggedBall = nil
+            let point = convert(event.locationInWindow, from: nil)
+            let ground = groundPoint(at: point)
+                ?? SCNVector3(draggedBall.node.position.x, 0, draggedBall.node.position.z)
+            // Put down within her reach, so she can still bring it back where it now lies.
+            let area = wanderer.area
+            draggedBall.letGo(at: (min(max(Float(ground.x), area.minX), area.maxX),
+                                    min(max(Float(ground.z), area.minZ), area.maxZ)))
             return
         }
 

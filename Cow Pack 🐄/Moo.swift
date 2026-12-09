@@ -168,25 +168,25 @@ enum MooSynthesis {
     /// A proper moo: a low buzz that opens, settles a little, and falls away at the end, shaped by
     /// the throat of a cow. Her own voice, a deeper one, a calf's, and a bass-boosted one.
     private static let realistic = Design(
-        own: Voice(base: 152, duration: 0.95, drive: 1.8,
-                   formants: [(520, 110, 2.4), (1150, 170, 1.4), (2500, 260, 0.55), (320, 80, 0.8)],
-                   breath: 0.05, vibrato: (5.0, 0.008), tremble: 0.03, contour: realContour),
-        deep: Voice(base: 112, duration: 1.15, drive: 2.0,
-                    formants: [(440, 100, 2.4), (980, 150, 1.4), (2250, 240, 0.5), (280, 75, 0.8)],
-                    breath: 0.05, vibrato: (4.3, 0.007), tremble: 0.025, contour: realContour),
-        calf: Voice(base: 232, duration: 0.62, drive: 1.6,
-                    formants: [(650, 130, 2.2), (1450, 190, 1.3), (3000, 280, 0.5), (400, 90, 0.7)],
-                    breath: 0.05, vibrato: (7.4, 0.012), tremble: 0.04, contour: realContour),
-        bass: Voice(base: 98, duration: 1.15, drive: 2.6,
-                    formants: [(380, 90, 2.6), (860, 130, 1.5), (2000, 220, 0.55), (250, 70, 0.9)],
-                    breath: 0.07, vibrato: (3.8, 0.006), tremble: 0.02, contour: realContour))
+        own: Voice(base: 136, duration: 1.05, drive: 1.8,
+                   formants: [(480, 120, 2.6), (1080, 180, 1.5), (2200, 300, 0.30), (300, 90, 0.9)],
+                   breath: 0.06, vibrato: (4.6, 0.006), tremble: 0.018, contour: realContour),
+        deep: Voice(base: 102, duration: 1.25, drive: 2.0,
+                    formants: [(420, 110, 2.6), (930, 160, 1.5), (2000, 280, 0.28), (260, 85, 0.9)],
+                    breath: 0.06, vibrato: (4.0, 0.005), tremble: 0.015, contour: realContour),
+        calf: Voice(base: 214, duration: 0.68, drive: 1.6,
+                    formants: [(600, 140, 2.4), (1360, 200, 1.4), (2600, 320, 0.30), (370, 95, 0.8)],
+                    breath: 0.06, vibrato: (6.8, 0.010), tremble: 0.025, contour: realContour),
+        bass: Voice(base: 88, duration: 1.25, drive: 2.6,
+                    formants: [(360, 100, 2.8), (810, 140, 1.6), (1800, 260, 0.30), (230, 80, 1.0)],
+                    breath: 0.07, vibrato: (3.5, 0.005), tremble: 0.015, contour: realContour))
 
     /// The funny one: a nasal scoop down into a flat "uh", then a big silly "ooo" climbing at the
     /// end, with a wobble all the way through. Still a moo — just not a serious one.
     private static let funny = Design(
-        own: Voice(base: 180, duration: 0.78, drive: 2.0,
-                   formants: [(900, 120, 2.2), (1750, 180, 1.3), (3000, 260, 0.55), (400, 85, 0.7)],
-                   breath: 0.08, vibrato: (8.5, 0.045), tremble: 0.10, contour: funnyContour),
+        own: Voice(base: 164, duration: 0.85, drive: 2.0,
+                   formants: [(830, 130, 2.4), (1650, 200, 1.4), (2700, 300, 0.30), (370, 90, 0.8)],
+                   breath: 0.08, vibrato: (8.5, 0.030), tremble: 0.07, contour: funnyContour),
         deep: Voice(base: 126, duration: 0.88, drive: 2.1,
                     formants: [(760, 110, 2.2), (1550, 170, 1.3), (2800, 250, 0.55), (350, 80, 0.7)],
                     breath: 0.08, vibrato: (7.0, 0.040), tremble: 0.09, contour: funnyContour),

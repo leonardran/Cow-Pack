@@ -8,6 +8,11 @@ The build number in the menu bar — *Cow Pack 1.0 (build 46)* — tells you whi
 
 ## Not yet in a release
 
+- **A bell rang with every step.** A brass bell on her collar rang once for each hoof that came
+  down, four to a stride, over everything else on the desktop. It makes no sound at all now: her
+  own moo is the only thing she says as she goes about, deeper and rounder than it was, and the
+  bell on her collar only swings with her.
+
 - **One shadow all day.** Her shadow was the same short, round patch morning, noon and evening,
   which made the light look like nothing in particular. It is long and thin now while the sun is low
   and short and round at noon, it falls off to the side away from the sun, and it still goes out
@@ -22,6 +27,10 @@ The build number in the menu bar — *Cow Pack 1.0 (build 46)* — tells you whi
   can be dropped for her (`/ball` or from her menu), which she walks after and noses along a push at a
   time until she has brought it back to where it fell, and a bucket of water (`/water`) that she drinks
   from a gulp at a time while the water in it goes down.
+- **A ball you could not touch.** It was hers alone: a press on it went through to the app underneath,
+  and the little hop it gave as it landed was over in a blink. It can be picked up with the mouse and
+  put down wherever you like now, where it falls and bounces a few times, each lower than the last,
+  before it lies still. It lies on the desktop too, rather than a little way into it.
 - **No treat better than hay.** Every bale was the same to her. A handful of grain (`/grain`) is eaten
   twice as quick as hay, and she trots over to it however near it is.
 - **She forgot the hand that petted her.** A click petted her and nothing came of it. Her next line of
