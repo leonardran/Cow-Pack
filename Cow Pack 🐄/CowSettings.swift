@@ -49,6 +49,7 @@ final class CowSettings {
         static let calf = "calfEnabled"
         static let voice = "voiceEnabled"
         static let keepOffCorner = "keepOffCorner"
+        static let keepOffWhere = "keepOffWhere"
         static let rememberSpot = "rememberSpot"
         static let followPointer = "followPointer"
         static let namePlate = "namePlate"
@@ -111,6 +112,11 @@ final class CowSettings {
     /// Whether she keeps off one corner of the desktop, so it is never covered.
     var keepOffCorner: Bool {
         didSet { guard keepOffCorner != oldValue else { return }; save(keepOffCorner, Key.keepOffCorner); onChange?() }
+    }
+
+    /// Which corner that is, as one of `CowWanderer.Corner`: the bottom right until it is asked for.
+    var keepOffWhere: String {
+        didSet { guard keepOffWhere != oldValue else { return }; save(keepOffWhere, Key.keepOffWhere); onChange?() }
     }
 
     /// Whether she starts where she was left, rather than in the middle of the screen.
@@ -191,6 +197,7 @@ final class CowSettings {
         calfEnabled = defaults.object(forKey: Key.calf) as? Bool ?? false
         voiceEnabled = defaults.object(forKey: Key.voice) as? Bool ?? true
         keepOffCorner = defaults.object(forKey: Key.keepOffCorner) as? Bool ?? false
+        keepOffWhere = defaults.string(forKey: Key.keepOffWhere) ?? CowWanderer.Corner.bottomRight.rawValue
         rememberSpot = defaults.object(forKey: Key.rememberSpot) as? Bool ?? true
         followPointer = defaults.object(forKey: Key.followPointer) as? Bool ?? false
         namePlate = defaults.string(forKey: Key.namePlate) ?? "collar"

@@ -16,7 +16,8 @@ enum CowStrings {
         case settingsWindowTitle, settingsSubtitle, yourCow
         case cardAbout, nameLabel, namePlaceholder, sizeLabel, lookLabel, languageLabel
         case cardFarm, shadowLabel, calfLabel, talkLabel, voiceLabel
-        case keepOffLabel, rememberSpotLabel, followPointerLabel
+        case keepOffLabel, keepOffWhereLabel, rememberSpotLabel, followPointerLabel
+        case cornerTopLeft, cornerTopRight, cornerBottomLeft, cornerBottomRight
         case namePlateLabel, plateAbove, plateCollar, plateOff, plateColourLabel
         case plateCream, plateWhite, plateBlack, plateGold
         case cardLooks, turnLabel, facingFront, quarterTurn, turnedRound, threeQuarters
@@ -131,6 +132,11 @@ enum CowStrings {
         case .talkLabel: return "She may talk to you"
         case .voiceLabel: return "She says her lines out loud"
         case .keepOffLabel: return "She keeps off one corner of the screen"
+        case .keepOffWhereLabel: return "The corner she keeps off"
+        case .cornerTopLeft: return "Top left"
+        case .cornerTopRight: return "Top right"
+        case .cornerBottomLeft: return "Bottom left"
+        case .cornerBottomRight: return "Bottom right"
         case .rememberSpotLabel: return "She starts where you left her"
         case .followPointerLabel: return "She walks after the mouse"
         case .namePlateLabel: return "Her name is on a plate"
@@ -212,6 +218,11 @@ enum CowStrings {
         case .talkLabel: return "Ze mag tegen je praten"
         case .voiceLabel: return "Ze zegt haar zinnen hardop"
         case .keepOffLabel: return "Ze blijft uit één hoek van het scherm"
+        case .keepOffWhereLabel: return "De hoek die ze vrijlaat"
+        case .cornerTopLeft: return "Linksboven"
+        case .cornerTopRight: return "Rechtsboven"
+        case .cornerBottomLeft: return "Linksonder"
+        case .cornerBottomRight: return "Rechtsonder"
         case .rememberSpotLabel: return "Ze begint waar je haar achterliet"
         case .followPointerLabel: return "Ze loopt achter de muis aan"
         case .namePlateLabel: return "Haar naam staat op een plaatje"
