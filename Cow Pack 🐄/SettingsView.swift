@@ -136,6 +136,16 @@ struct SettingsView: View {
                         .tint(Farm.grass)
                     Toggle(word(.keepOffLabel), isOn: $settings.keepOffCorner)
                         .tint(Farm.grass)
+                    FarmRow(label: word(.keepOffWhereLabel)) {
+                        Picker("", selection: $settings.keepOffWhere) {
+                            ForEach(CowWanderer.Corner.allCases, id: \.self) { corner in
+                                Text(word(key(for: corner))).tag(corner.rawValue)
+                            }
+                        }
+                        .labelsHidden()
+                        .frame(maxWidth: 200)
+                        .disabled(!settings.keepOffCorner)
+                    }
                     Toggle(word(.rememberSpotLabel), isOn: $settings.rememberSpot)
                         .tint(Farm.grass)
                     Toggle(word(.followPointerLabel), isOn: $settings.followPointer)
@@ -220,6 +230,16 @@ struct SettingsView: View {
         .frame(width: 460, height: 520)
     }
 
+    /// The settings page's own word for one of the corners she keeps off.
+    private func key(for corner: CowWanderer.Corner) -> CowStrings.Key {
+        switch corner {
+        case .topLeft: return .cornerTopLeft
+        case .topRight: return .cornerTopRight
+        case .bottomLeft: return .cornerBottomLeft
+        case .bottomRight: return .cornerBottomRight
+        }
+    }
+
     /// A wooden sign across the top, with her name on it.
     private var header: some View {
         HStack(spacing: 10) {
@@ -256,6 +276,7 @@ final class SettingsModel: ObservableObject {
     @Published var calfEnabled: Bool { didSet { store.calfEnabled = calfEnabled } }
     @Published var voiceEnabled: Bool { didSet { store.voiceEnabled = voiceEnabled } }
     @Published var keepOffCorner: Bool { didSet { store.keepOffCorner = keepOffCorner } }
+    @Published var keepOffWhere: String { didSet { store.keepOffWhere = keepOffWhere } }
     @Published var rememberSpot: Bool { didSet { store.rememberSpot = rememberSpot } }
     @Published var followPointer: Bool { didSet { store.followPointer = followPointer } }
     @Published var namePlate: String { didSet { store.namePlate = namePlate } }
@@ -280,6 +301,7 @@ final class SettingsModel: ObservableObject {
         calfEnabled = store.calfEnabled
         voiceEnabled = store.voiceEnabled
         keepOffCorner = store.keepOffCorner
+        keepOffWhere = store.keepOffWhere
         rememberSpot = store.rememberSpot
         followPointer = store.followPointer
         namePlate = store.namePlate
@@ -303,6 +325,7 @@ final class SettingsModel: ObservableObject {
         calfEnabled = store.calfEnabled
         voiceEnabled = store.voiceEnabled
         keepOffCorner = store.keepOffCorner
+        keepOffWhere = store.keepOffWhere
         rememberSpot = store.rememberSpot
         followPointer = store.followPointer
         namePlate = store.namePlate

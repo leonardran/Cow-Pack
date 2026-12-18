@@ -502,18 +502,15 @@ final class PetSceneView: SCNView {
         applyHourlyPace()
     }
 
-    /// Her own patch of the desktop: a corner she keeps off, when the settings ask for one.
+    /// Her own patch of the desktop: the corner she keeps off, when the settings ask for one.
     private func applyKeepOff(_ settings: CowSettings) {
         guard settings.keepOffCorner else {
             wanderer.keepOut = nil
             return
         }
-        let area = wanderer.area
-        let width = (area.maxX - area.minX) * 0.32
-        let depth = (area.maxZ - area.minZ) * 0.32
-        // The bottom right corner, where the Dock and its icons are.
-        wanderer.keepOut = CowWanderer.Area(minX: area.maxX - width, maxX: area.maxX,
-                                            minZ: area.maxZ - depth, maxZ: area.maxZ)
+        // The corner you chose, which is the bottom right, where the Dock is, until you choose.
+        let corner = CowWanderer.Corner(rawValue: settings.keepOffWhere) ?? .bottomRight
+        wanderer.keepOut = CowWanderer.keptOff(corner, of: wanderer.area)
     }
 
     /// Slower in the morning, quicker in the evening.
