@@ -39,8 +39,8 @@ pull request.
   (built, not yet a release)
 - [x] **The edge of the screen** — she turns away from the sides and the menu bar rather than
   walking into them, and finds her way round the Dock. (built, not yet a release)
-- [x] **Her own patch of the desktop** — a setting that keeps her off a chosen part of the screen,
-  so she never covers a corner of it. (built, not yet a release)
+- [x] **Her own patch of the desktop** — a setting that keeps her off a chosen corner of the
+  screen, so she never covers the corner you would rather keep clear. (built, not yet a release)
 - [x] **Where she stands** — she is where you left her at the next launch, rather than starting in
   the middle of the screen. (built, not yet a release)
 - [x] **Her way home** — when she is dragged far away and let go, she walks back to where she

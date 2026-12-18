@@ -8,6 +8,11 @@ The build number in the menu bar — *Cow Pack 1.0 (build 46)* — tells you whi
 
 ## Not yet in a release
 
+- **One corner, whatever you wanted kept clear.** "She keeps off one corner of the screen" was the
+  same corner every time, so any other corner you would rather keep clear was never kept clear. The
+  corner is yours to choose now — top left, top right, bottom left or bottom right, where the Dock
+  is — and she keeps off the one you choose.
+
 - **Two names at once.** Her old name tag was still drawn above her head when the new plate came
   in, so she wore two names: one above her head and one at her collar. The old tag is gone; the
   plate on the settings page is her only name now.
