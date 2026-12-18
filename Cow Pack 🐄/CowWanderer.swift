@@ -32,6 +32,12 @@ final class CowWanderer {
         var centerZ: Float { (minZ + maxZ) / 2 }
     }
 
+    /// A corner of her part of the desktop, which she can be told to keep off. In reading order,
+    /// as the settings page lists them.
+    enum Corner: String, CaseIterable {
+        case topLeft, topRight, bottomLeft, bottomRight
+    }
+
     var area = Area() {
         didSet { keepInsideArea() }
     }
@@ -1650,6 +1656,20 @@ final class CowWanderer {
         // way round towards the evening.
         let offset = hour < 12 ? -0.5 * low : 0.5 * low
         return (length, width, offset)
+    }
+
+    /// The patch of the desktop at one corner of it, which she keeps off: a third of the way
+    /// across and down from that corner, so one corner stays clear and the rest of her part of
+    /// the desktop is still hers.
+    static func keptOff(_ corner: Corner, of area: Area) -> Area {
+        let width = (area.maxX - area.minX) * 0.32
+        let depth = (area.maxZ - area.minZ) * 0.32
+        let left = corner == .topLeft || corner == .bottomLeft
+        let bottom = corner == .bottomRight || corner == .bottomLeft
+        return Area(minX: left ? area.minX : area.maxX - width,
+                    maxX: left ? area.minX + width : area.maxX,
+                    minZ: bottom ? area.maxZ - depth : area.minZ,
+                    maxZ: bottom ? area.maxZ : area.minZ + depth)
     }
 
     /// The quietest corner of her part of the desktop, for a nap: the one furthest from the middle.

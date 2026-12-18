@@ -194,6 +194,29 @@ check(pushed.z == -5, "a spot inside the kept-off corner is not pushed to its ne
 check(CowWanderer.outside(keepOff, 0, 0) == (0, 0), "a spot well outside the corner is moved")
 check(CowWanderer.outside(keepOff, 6, 0) == (6, 0), "a spot past the corner is moved")
 
+// The corner she keeps off is the one you chose: a third of her part of the desktop at that corner.
+let keptWidth = (cornerArea.maxX - cornerArea.minX) * 0.32
+let keptDepth = (cornerArea.maxZ - cornerArea.minZ) * 0.32
+for corner in CowWanderer.Corner.allCases {
+    let kept = CowWanderer.keptOff(corner, of: cornerArea)
+    let left = corner == .topLeft || corner == .bottomLeft
+    let bottom = corner == .bottomRight || corner == .bottomLeft
+    check(abs((kept.maxX - kept.minX) - keptWidth) < 0.01,
+          "the corner she keeps off is not a third of her part of the desktop across")
+    check(abs((kept.maxZ - kept.minZ) - keptDepth) < 0.01,
+          "the corner she keeps off is not a third of her part of the desktop down")
+    check(left ? kept.minX == cornerArea.minX : kept.maxX == cornerArea.maxX,
+          "the corner she keeps off is on the wrong side across")
+    check(bottom ? kept.maxZ == cornerArea.maxZ : kept.minZ == cornerArea.minZ,
+          "the corner she keeps off is on the wrong side down")
+}
+let keptAt = Set(CowWanderer.Corner.allCases.map { corner in
+    let kept = CowWanderer.keptOff(corner, of: cornerArea)
+    return "\(kept.minX),\(kept.minZ)"
+})
+check(keptAt.count == CowWanderer.Corner.allCases.count,
+      "two corners she can be told to keep off are the same patch of the desktop")
+
 check(CowWanderer.walkSpeed(forHour: 2) > CowWanderer.walkSpeed(forHour: 8),
       "she is not slower in the morning than in the small hours")
 check(CowWanderer.walkSpeed(forHour: 8) < CowWanderer.walkSpeed(forHour: 14),
